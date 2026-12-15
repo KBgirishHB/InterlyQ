@@ -5,18 +5,18 @@ from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QColor, QIcon, QKeySequence, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap, QShortcut)
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMenu,
                                QPlainTextEdit, QPushButton, QSizeGrip, QStackedWidget,
                                QSystemTrayIcon, QToolButton, QVBoxLayout, QWidget)
 
-from core.ai_engine import MEETING_PROMPT, SYSTEM_PROMPT, TEACH_PROMPT, AIEngine
+from core.ai_engine import MEETING_PROMPT, NO_CONTEXT, SYSTEM_PROMPT, TEACH_PROMPT, AIEngine
 from core.audio_manager import audio_available, resolve_device
 from core.bookmarks import BookmarkManager
 from core.config import ASSETS_DIR, PROVIDERS
 from core.instructor import Instructor
 from core.memory import Memory
-from core.question_extractor import (build_user_prompt, extract_topic, looks_like_question,
-                                     parse_teach_request)
+from core.question_extractor import (autocorrect, build_user_prompt, context_terms, extract_topic,
+                                     looks_like_question, parse_teach_request)
 from ui.audio_selector import AudioSelector
 from ui.chat_display import BookmarksView, ChatDisplay
 from ui.flashcard_view import FlashcardView
@@ -139,6 +139,7 @@ class MainWindow(QWidget):
         self.teach_action.toggled.connect(self.set_teach_mode)
         menu.addAction(self.teach_action)
         menu.addAction("🎙 Live Meeting mode (⌘L)", self.toggle_meeting)
+        menu.addAction("🧭 Meeting context…", self.edit_meeting_context)
         menu.addSeparator()
         menu.addAction("🃏 Generate Flashcards", self.generate_flashcards)
         menu.addAction("🗂 Saved Flashcards", self.show_saved_flashcards)
@@ -516,6 +517,9 @@ class MainWindow(QWidget):
             return
         if self._voice and self._voice.is_running():
             self._voice.stop()
+        if not self.edit_meeting_context(starting=True):
+            return  # user cancelled the context box
+        self._run(self.engine.warm_up, on_done=lambda _: None, on_fail=lambda _: None)  # load model now
         m = self.cfg.get("meeting", {})
         name = self.cfg.get("audio_device_name") or "System default"
         device = resolve_device(self.cfg.get("audio_device"), self.cfg.get("audio_device_name"))
@@ -535,7 +539,27 @@ class MainWindow(QWidget):
                              "To hear the other side of a call, pick a BlackHole Multi-Output device "
                              "in 🎤 ▼ (see README → Live Meeting mode).")
 
+    def edit_meeting_context(self, starting=False):
+        """Ask what the meeting is about. Keeps answers on-topic and powers auto-correction."""
+        meeting = self.cfg.data.setdefault("meeting", {})
+        text, ok = QInputDialog.getMultiLineText(
+            self, "Live Meeting context",
+            "What is this meeting about? Add key terms and acronyms, so misheard words get corrected.\n"
+            "Example: Network team review — SD-WAN rollout, MPLS, BGP, Fortinet, Cisco Meraki, firewall policy",
+            meeting.get("context", ""))
+        if not ok:
+            return False
+        meeting["context"] = text.strip()
+        self.cfg.save()
+        self._terms = context_terms(meeting["context"])
+        if not starting:
+            self.chat.add_system("🧭 Meeting context updated.")
+        return True
+
     def _meeting_heard(self, text):
+        # fix misheard terms using the meeting context, e.g. "SD VAN" -> "SD-WAN"
+        text = autocorrect(text, getattr(self, "_terms", None) or
+                           context_terms(self.cfg.get("meeting", {}).get("context", "")))
         self._heard.append(text)
         self.chat.add_system("🗣 " + text)
         if self.cfg.get("meeting", {}).get("auto_answer", True) and looks_like_question(text):
@@ -551,7 +575,9 @@ class MainWindow(QWidget):
         context = " ".join(self._heard)[-int(self.cfg.get("meeting", {}).get("context_chars", 1200)):]
         messages = [{"role": "user", "content": f"Transcript so far:\n{context}\n\nLatest question: {question}"}]
         card = self.chat.add_stream(question)
-        worker = StreamWorker(self.engine, messages, MEETING_PROMPT, task="meeting")
+        meeting_context = self.cfg.get("meeting", {}).get("context", "").strip() or NO_CONTEXT
+        system = MEETING_PROMPT.replace("{context}", meeting_context)
+        worker = StreamWorker(self.engine, messages, system, task="meeting")
         # ignore tokens already queued from a cancelled stream
         worker.token.connect(lambda piece: None if worker.is_cancelled() else card.append_text(piece))
         worker.done.connect(lambda text: self._live_done(worker, question, text))

@@ -57,6 +57,26 @@ class LiveMeetingTests(unittest.TestCase):
         self.assertTrue(looks_like_question("tell me about yourself"))
         self.assertFalse(looks_like_question("thanks everyone for joining today"))
 
+    def test_context_autocorrect(self):
+        from core.question_extractor import autocorrect, context_terms
+        terms = context_terms("Network review: SD-WAN rollout, MPLS, BGP, Fortinet firewall policy")
+        self.assertIn("SD-WAN", terms)
+        fixed = autocorrect("did someone have configured the SD VAN into the network", terms)
+        self.assertEqual(fixed, "did someone have configured the SD-WAN into the network")
+        self.assertEqual(autocorrect("is fortinet supported?", terms), "is Fortinet supported?")
+        # ordinary words are left alone
+        self.assertEqual(autocorrect("can you explain the policy", terms), "can you explain the policy")
+
+    def test_config_migration_v1(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "c.json"
+            path.write_text(json.dumps({"max_tokens": {"meeting": 180}, "meeting": {"silence_seconds": 0.8}}))
+            cfg = Config(path)
+            self.assertEqual(cfg.get("max_tokens")["meeting"], 280)
+            self.assertEqual(cfg.get("meeting")["silence_seconds"], 0.7)
+            self.assertEqual(cfg.get("config_version"), 2)
+
     def test_streaming_ollama_and_openai(self):
         from core.ai_engine import AIEngine
 

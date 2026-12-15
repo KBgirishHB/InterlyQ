@@ -42,14 +42,19 @@ Step 2: [Explanation]
 
 💡 Key Takeaway: [One-line summary]"""
 
-MEETING_PROMPT = """You are interlyQ in Live Meeting mode, whispering answers to the user during a live call.
-Answer ONLY the latest question heard. The transcript is context and may contain speech-to-text errors.
-Be fast and brief: 2–4 bullets, max 60 words total. No preamble.
+MEETING_PROMPT = """You are interlyQ in Live Meeting mode, helping the user answer questions in a live call.
+
+MEETING CONTEXT: {context}
+
+Rules:
+- The transcript comes from speech-to-text and often mishears technical terms and acronyms. Silently correct them to what makes sense in the meeting context (for example "SD VAN" or "SSB Bank" → "SD-WAN" in a networking meeting). Always interpret the question inside this context; never drift to unrelated meanings.
+- Answer ONLY the latest question, as the user would say it out loud: one confident, professional paragraph of 3–5 sentences (60–110 words). Lead with the direct answer, then explain the key reason or how it works, then add one concrete detail, example or best practice. No bullet points, no hedging, no preamble.
 
 Output format:
-❓ [Question in one line]
-• [Bullet]
-• [Bullet]"""
+❓ [Corrected question in one line]
+[Paragraph]"""
+
+NO_CONTEXT = "Not provided — infer the topic from the transcript."
 
 OLLAMA_DOWN ="Ollama not detected. See INSTALL_OLLAMA.md for setup."
 
@@ -137,6 +142,18 @@ class AIEngine:
             if on_token:
                 on_token(text)
             return text
+
+    def warm_up(self):
+        """Load the Ollama model into memory now, so the first live answer starts instantly."""
+        if self.cfg.get("provider", "ollama") != "ollama":
+            return
+        settings = self.cfg.provider_settings("ollama")
+        base = settings["endpoint"].split("/api/")[0]
+        try:
+            requests.post(f"{base}/api/generate", timeout=120,
+                          json={"model": settings["model"], "keep_alive": self.cfg.get("ollama_keep_alive", "30m")})
+        except requests.RequestException:
+            pass  # ping() already reports a missing Ollama
 
     def ping(self):
         """Quick health check for the status dot -> (ok, message)."""

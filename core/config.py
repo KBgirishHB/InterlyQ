@@ -42,10 +42,11 @@ DEFAULTS = {
                  "model": "llama-3.1-8b-instant", "api_key": "", "task_models": {}},
     },
     # Token budget per task (max output tokens). Small caps = fast + cheap.
-    "max_tokens": {"answer": 400, "teach": 900, "flashcards": 700, "quiz": 900, "meeting": 180},
+    "max_tokens": {"answer": 400, "teach": 900, "flashcards": 700, "quiz": 900, "meeting": 280},
     # Live Meeting mode: continuous listening + streamed answers
-    "meeting": {"silence_seconds": 0.8, "max_utterance_seconds": 20,
+    "meeting": {"silence_seconds": 0.7, "max_utterance_seconds": 20,
                 "context_chars": 1200, "auto_answer": True,
+                "context": "",           # meeting topic + key terms, asked when Live Meeting starts
                 "auto_start": True},   # start listening as soon as the app opens
     "temperature": 0.3,
     "num_ctx": 4096,               # Ollama context window
@@ -75,13 +76,28 @@ class Config:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self.data = self._load()
 
+    CONFIG_VERSION = 2
+
     def _load(self):
         if self.path.exists():
             try:
-                return _merge(DEFAULTS, json.loads(self.path.read_text("utf-8")))
+                raw = json.loads(self.path.read_text("utf-8"))
+                return self._migrate(raw, _merge(DEFAULTS, raw))
             except (OSError, ValueError):
                 pass  # corrupt file -> fall back to defaults
-        return copy.deepcopy(DEFAULTS)
+        data = copy.deepcopy(DEFAULTS)
+        data["config_version"] = self.CONFIG_VERSION
+        return data
+
+    def _migrate(self, raw, data):
+        """Upgrade values saved by older versions (saved values otherwise win over new defaults)."""
+        if raw.get("config_version", 1) < 2:
+            # v2: paragraph answers in Live Meeting need more tokens; slightly faster trigger
+            if data["max_tokens"].get("meeting", 0) < 280:
+                data["max_tokens"]["meeting"] = 280
+            data["meeting"]["silence_seconds"] = min(data["meeting"].get("silence_seconds", 0.7), 0.7)
+        data["config_version"] = self.CONFIG_VERSION
+        return data
 
     def save(self):
         tmp = self.path.with_suffix(".tmp")

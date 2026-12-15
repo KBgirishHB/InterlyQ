@@ -134,6 +134,12 @@ class VoiceRecorder:
             raise AudioError("Sorry, I couldn't understand that. Please try again.")
         except sr.RequestError as exc:
             raise AudioError(f"Speech service unavailable (needs internet): {exc}")
+        except OSError as exc:
+            # errno 86 = "Bad CPU type": SpeechRecognition's bundled flac is Intel-only
+            if getattr(exc, "errno", None) == 86 or "flac" in str(exc).lower():
+                raise AudioError("Voice needs the 'flac' encoder for Apple Silicon. "
+                                 "Run in Terminal: brew install flac — then restart interlyQ.")
+            raise AudioError(f"Speech-to-text failed: {exc}")
 
 
 class MeetingListener:

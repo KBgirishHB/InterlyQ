@@ -1,4 +1,5 @@
 """Detect questions inside pasted conversations and build a compact prompt."""
+import difflib
 import re
 
 EXTRACTION_MIN_CHARS = 30
@@ -75,6 +76,74 @@ def looks_like_question(text):
     head = " ".join(words[:5])
     return (words[0] in QUESTION_WORDS or " ".join(words[:2]) in ASK_PHRASES
             or "can you" in head or "could you" in head or "do you know" in head)
+
+
+_TERM = re.compile(r"[A-Za-z0-9][A-Za-z0-9+#./-]*")
+
+
+def context_terms(context, limit=200):
+    """Distinctive terms from the meeting context: acronyms (SD-WAN, BGP), product names (Fortinet).
+
+    Plain words and words capitalised only because they start a sentence are skipped.
+    """
+    context = context or ""
+    terms = []
+    for match in _TERM.finditer(context):
+        word = match.group(0).strip(".-/")
+        if len(word) < 2 or word.lower() in STOPWORDS:
+            continue
+        before = context[:match.start()].rstrip()
+        sentence_start = not before or before[-1] in ".:;!?\n—-"
+        distinctive = (word.isupper() or "-" in word or any(c.isdigit() for c in word)
+                       or any(c.isupper() for c in word[1:])
+                       or (word[0].isupper() and not sentence_start))
+        if distinctive and word not in terms:
+            terms.append(word)
+    return terms[:limit]
+
+
+def _squash(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def autocorrect(text, terms):
+    """Fix misheard terms locally using the meeting context ("SD VAN" -> "SD-WAN").
+
+    Looks at 1-3 word windows, compares them with spaces/punctuation removed, and
+    replaces close matches. Short acronym-like terms allow looser matches.
+    """
+    keys = {_squash(t): t for t in terms if len(_squash(t)) >= 3}
+    if not keys:
+        return text
+    words, out, i = text.split(), [], 0
+    while i < len(words):
+        best = None
+        for n in (3, 2, 1):
+            if i + n > len(words):
+                continue
+            window = words[i:i + n]
+            # multi-word windows must not swallow ordinary words ("is fortinet" -> keep "is")
+            if n > 1 and any(_squash(w) in STOPWORDS or _squash(w) in FILLERS for w in window):
+                continue
+            chunk = _squash("".join(window))
+            if len(chunk) < 3:
+                continue
+            for key, term in keys.items():
+                cutoff = 0.75 if len(key) <= 6 else 0.86
+                if abs(len(key) - len(chunk)) > 3:
+                    continue
+                score = difflib.SequenceMatcher(None, chunk, key).ratio()
+                if score >= cutoff and (best is None or score > best[0]):
+                    best = (score, n, term)
+        if best:
+            _, n, term = best
+            tail = re.search(r"[?.!,]+$", words[i + n - 1])
+            out.append(term + (tail.group(0) if tail else ""))
+            i += n
+        else:
+            out.append(words[i])
+            i += 1
+    return " ".join(out)
 
 
 def parse_teach_request(text):
