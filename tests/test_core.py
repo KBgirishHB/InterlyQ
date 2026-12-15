@@ -1,0 +1,152 @@
+"""Unit tests for the Qt-free core. Run: python -m unittest discover tests"""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from core.ai_engine import AIError, parse_json  # noqa: E402
+from core.bookmarks import BookmarkManager  # noqa: E402
+from core.config import Config  # noqa: E402
+from core.instructor import Instructor  # noqa: E402
+from core.memory import Memory  # noqa: E402
+from core.question_extractor import (build_user_prompt, extract_questions, extract_topic,  # noqa: E402
+                                     is_extraction_mode, parse_teach_request)
+
+
+class FakeEngine:
+    def __init__(self, reply):
+        self.reply = reply
+
+    def chat(self, *args, **kwargs):
+        return self.reply
+
+
+class ExtractorTests(unittest.TestCase):
+    def test_modes(self):
+        self.assertFalse(is_extraction_mode("hello there"))
+        self.assertTrue(is_extraction_mode("What is DNS?"))
+        self.assertTrue(is_extraction_mode("x" * 31))
+
+    def test_extracts_questions_from_conversation(self):
+        convo = ("Interviewer: Thanks for joining. What is a REST API?\n"
+                 "Candidate: It's an interface style.\n"
+                 "Interviewer: How does it differ from GraphQL?")
+        qs = extract_questions(convo)
+        self.assertEqual(qs, ["What is a REST API?", "How does it differ from GraphQL?"])
+        prompt, mode, _ = build_user_prompt(convo)
+        self.assertEqual(mode, "extraction")
+        self.assertIn("Detected questions", prompt)
+
+    def test_short_question_sent_as_is(self):
+        prompt, _, _ = build_user_prompt("What is DNS?")
+        self.assertEqual(prompt, "What is DNS?")
+
+    def test_teach_and_topic(self):
+        self.assertEqual(parse_teach_request("Teach me about Kubernetes networking?"), "Kubernetes networking")
+        self.assertIsNone(parse_teach_request("what is teaching"))
+        self.assertEqual(extract_topic("What is the difference between TCP and UDP?"), "TCP UDP")
+
+
+class LiveMeetingTests(unittest.TestCase):
+    def test_spoken_question_detection(self):
+        from core.question_extractor import looks_like_question
+        self.assertTrue(looks_like_question("so what is the difference between tcp and udp"))
+        self.assertTrue(looks_like_question("okay can you walk us through your last project"))
+        self.assertTrue(looks_like_question("tell me about yourself"))
+        self.assertFalse(looks_like_question("thanks everyone for joining today"))
+
+    def test_streaming_ollama_and_openai(self):
+        from core.ai_engine import AIEngine
+
+        class Resp:
+            ok, status_code = True, 200
+            def __init__(self, lines): self.lines = lines
+            def iter_lines(self): return iter(self.lines)
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Config(Path(tmp) / "c.json")
+            engine = AIEngine(cfg)
+            got = []
+            engine._post = lambda *a, **k: Resp([b'{"message":{"content":"\xe2\x80\xa2 Hi"}}', b"",
+                                                 b'{"message":{"content":" there"},"done":true}'])
+            self.assertEqual(engine.stream_chat([], "s", on_token=got.append), "• Hi there")
+            self.assertEqual(got, ["• Hi", " there"])
+            cfg.data["provider"] = "groq"
+            cfg.data["providers"]["groq"]["api_key"] = "k"
+            engine._post = lambda *a, **k: Resp([b'data: {"choices":[{"delta":{"content":"A"}}]}',
+                                                 b'data: {"choices":[{"delta":{"content":"B"}}]}',
+                                                 b"data: [DONE]"])
+            self.assertEqual(engine.stream_chat([], "s"), "AB")
+
+
+class JsonAndGradingTests(unittest.TestCase):
+    def test_parse_json_variants(self):
+        self.assertEqual(parse_json('```json\n{"a": 1}\n```'), {"a": 1})
+        self.assertEqual(parse_json('Sure! {"a": 2} hope that helps'), {"a": 2})
+        with self.assertRaises(AIError):
+            parse_json("no json here")
+
+    def test_grade_short(self):
+        self.assertTrue(Instructor.grade_short("Photosynthesis", "photosynthesis"))
+        self.assertTrue(Instructor.grade_short("Transmission Control Protocol", "transmission control protocol"))
+        self.assertFalse(Instructor.grade_short("Mitochondria", "nucleus"))
+
+    def test_quiz_normalization(self):
+        reply = ('{"topic": "Net", "questions": ['
+                 '{"type": "mcq", "question": "Port of HTTPS?", "options": ["80", "443", "21", "22"], "answer": "B"},'
+                 '{"type": "short", "question": "Expand DNS", "answer": "Domain Name System"}]}')
+        quiz = Instructor(FakeEngine(reply)).generate_quiz("networking", is_topic=True)
+        mcq = quiz["questions"][0]
+        self.assertEqual(mcq["options"][mcq["answer"]], "443")
+        self.assertEqual(quiz["questions"][1]["type"], "short")
+
+    def test_flashcards_saved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "flashcards.json"
+            reply = '{"topic": "HTTP", "cards": [{"q": "What is 404?", "a": "Not found."}]}'
+            inst = Instructor(FakeEngine(reply), flashcards_path=path)
+            deck = inst.generate_flashcards("HTTP status codes", is_topic=True)
+            self.assertEqual(deck["cards"][0]["a"], "Not found.")
+            self.assertEqual(len(inst.load_decks()), 1)
+
+
+class StorageTests(unittest.TestCase):
+    def test_memory_prunes_to_last_turns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mem = Memory(Path(tmp) / "m.db", max_turns=2)
+            for i in range(5):
+                mem.add("user", f"q{i}")
+                mem.add("assistant", f"a{i}")
+            self.assertEqual(mem.count(), 4)
+            self.assertEqual(mem.recent()[0]["content"], "q3")
+            mem.clear()
+            self.assertEqual(mem.count(), 0)
+            mem.close()
+
+    def test_bookmarks_and_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bm = BookmarkManager(Path(tmp) / "b.json")
+            bid = bm.add("What is DNS?", "• Resolves names to IPs")
+            out = Path(tmp) / "notes.md"
+            self.assertEqual(bm.export_markdown(out), 1)
+            self.assertIn("Resolves names", out.read_text("utf-8"))
+            bm.remove(bid)
+            self.assertEqual(bm.all(), [])
+
+    def test_config_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Config(Path(tmp) / "config.json")
+            cfg.set("opacity", 40)
+            cfg.record_question("dns")
+            again = Config(Path(tmp) / "config.json")
+            self.assertEqual(again.get("opacity"), 40)
+            self.assertEqual(again.get("stats")["questions"], 1)
+            self.assertIn("max_tokens", again.data)  # defaults merged in
+
+
+if __name__ == "__main__":
+    unittest.main()
