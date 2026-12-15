@@ -13,6 +13,7 @@ from PySide6.QtGui import QIcon  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from core.config import ASSETS_DIR, Config  # noqa: E402
+from ui.mac import menu_bar_only  # noqa: E402
 from ui.main_window import MainWindow, fallback_icon  # noqa: E402
 
 
@@ -28,7 +29,10 @@ def main():
     icon = QIcon(str(icon_path)) if icon_path.exists() else fallback_icon()
     app.setWindowIcon(icon)
 
-    window = MainWindow(Config(), icon)
+    config = Config()
+    if config.get("mac_menu_bar_only", True):
+        menu_bar_only()  # macOS: menu-bar app, can float over full-screen meetings
+    window = MainWindow(config, icon)
     window.show_with_fade()
     sys.exit(app.exec())
 

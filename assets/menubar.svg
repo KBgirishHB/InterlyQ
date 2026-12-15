@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="22" height="22">
+  <!-- macOS menu-bar template icon: black only; macOS tints it for light/dark menu bars -->
+  <path fill="#000" fill-rule="evenodd" d="M124 24a96 96 0 1 0 56.4 173.7L236 240L205.4 170.9A96 96 0 0 0 124 24z
+    M84 100a20 20 0 1 0 0 40a20 20 0 1 0 0-40z
+    M122 102h50a18 18 0 0 1 0 36h-50a18 18 0 0 1 0-36z"/>
+</svg>

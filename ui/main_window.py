@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
 from core.ai_engine import MEETING_PROMPT, SYSTEM_PROMPT, TEACH_PROMPT, AIEngine
 from core.audio_manager import audio_available, resolve_device
 from core.bookmarks import BookmarkManager
-from core.config import PROVIDERS
+from core.config import ASSETS_DIR, PROVIDERS
 from core.instructor import Instructor
 from core.memory import Memory
 from core.question_extractor import (build_user_prompt, extract_topic, looks_like_question,
@@ -20,6 +20,7 @@ from core.question_extractor import (build_user_prompt, extract_topic, looks_lik
 from ui.audio_selector import AudioSelector
 from ui.chat_display import BookmarksView, ChatDisplay
 from ui.flashcard_view import FlashcardView
+from ui.mac import IS_MAC, float_window
 from ui.quiz_view import QuizView
 from ui.settings_panel import SettingsPanel
 from ui.styles import build_stylesheet
@@ -137,7 +138,7 @@ class MainWindow(QWidget):
         self.teach_action = QAction("📖 Teach Me mode", self, checkable=True)
         self.teach_action.toggled.connect(self.set_teach_mode)
         menu.addAction(self.teach_action)
-        menu.addAction("🎙 Live Meeting mode (Ctrl+L)", self.toggle_meeting)
+        menu.addAction("🎙 Live Meeting mode (⌘L)", self.toggle_meeting)
         menu.addSeparator()
         menu.addAction("🃏 Generate Flashcards", self.generate_flashcards)
         menu.addAction("🗂 Saved Flashcards", self.show_saved_flashcards)
@@ -148,13 +149,13 @@ class MainWindow(QWidget):
         menu.addAction("🧹 Clear Memory", self.clear_memory)
         self.learn_btn.setMenu(menu)
 
-        self.live_btn = self._icon_btn("🎙", "Live Meeting mode (Ctrl+L): listen continuously and "
+        self.live_btn = self._icon_btn("🎙", "Live Meeting mode (⌘L): listen continuously and "
                                        "stream answers to questions as they are asked", self.toggle_meeting)
         top.addWidget(self.live_btn)
         self.settings_btn = self._icon_btn("⚙", "Settings", self.toggle_settings)
         self.status_dot = self._icon_btn("●", "Checking model…", self.toggle_on_top)
         self.status_dot.setObjectName("StatusDot")
-        close_btn = self._icon_btn("✕", "Close (Ctrl+W quits)", self.close_clicked)
+        close_btn = self._icon_btn("✕", "Close (⌘Q quits)", self.close_clicked)
         for w in (self.learn_btn, self.settings_btn, self.status_dot, close_btn):
             top.addWidget(w)
         root.addWidget(bar)
@@ -214,7 +215,11 @@ class MainWindow(QWidget):
         return btn
 
     def _build_tray(self):
-        self.tray = QSystemTrayIcon(self.icon, self)
+        tray_icon = self.icon
+        if IS_MAC and (ASSETS_DIR / "menubar.svg").exists():
+            tray_icon = QIcon(str(ASSETS_DIR / "menubar.svg"))
+            tray_icon.setIsMask(True)  # template icon: macOS tints it for light/dark menu bars
+        self.tray = QSystemTrayIcon(tray_icon, self)
         self.tray.setToolTip("interlyQ")
         menu = QMenu()
         menu.addAction("Show", self.bring_to_front)
@@ -234,19 +239,25 @@ class MainWindow(QWidget):
             sc.setContext(Qt.ShortcutContext.ApplicationShortcut)
             sc.activated.connect(slot)
         # Qt maps "Ctrl" to ⌘ Cmd on macOS automatically.
-        bind("Ctrl+Shift+Q", self.toggle_on_top)
+        # ⌘⇧Q is reserved by macOS (Log Out), so pin/unpin uses ⌘⇧P.
+        bind("Ctrl+Shift+P", self.toggle_on_top)
         bind("Ctrl+Shift+H", self.toggle_visibility)
         bind("Ctrl+W", self.quit_app)
+        bind("Ctrl+Q", self.quit_app)
         bind("Ctrl+M", self.toggle_voice)
         bind("Ctrl+L", self.toggle_meeting)
         bind("Escape", self._escape)
 
     def _start_global_hotkey(self):
-        """Optional system-wide Ctrl+Shift+H (works while hidden) if `pynput` is installed."""
+        """Optional system-wide ⌘⇧H (works while hidden) if `pynput` is installed.
+
+        macOS asks for Accessibility permission the first time.
+        """
         self.hotkey_toggle.connect(self.toggle_visibility)
         try:
             from pynput import keyboard
-            self._hotkeys = keyboard.GlobalHotKeys({"<ctrl>+<shift>+h": self.hotkey_toggle.emit})
+            combo = "<cmd>+<shift>+h" if IS_MAC else "<ctrl>+<shift>+h"
+            self._hotkeys = keyboard.GlobalHotKeys({combo: self.hotkey_toggle.emit})
             self._hotkeys.daemon = True
             self._hotkeys.start()
         except Exception:
@@ -293,6 +304,11 @@ class MainWindow(QWidget):
         border.setAlpha(150)
         p.setPen(QPen(border, 1.2))
         p.drawPath(path)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # macOS: float above full-screen Zoom/Teams and follow across Spaces
+        float_window(self, self.cfg.get("always_on_top", True))
 
     def resizeEvent(self, event):
         self.grip.move(self.width() - self.grip.width() - 3, self.height() - self.grip.height() - 3)
@@ -516,8 +532,8 @@ class MainWindow(QWidget):
         self._meeting.start()
         self._update_badge()
         self.chat.add_system(f"🎙 Live Meeting mode ON · {name}. Questions are answered live as they are asked. "
-                             "To capture the other side of a call, pick a loopback device "
-                             "(Windows: Stereo Mix · macOS: BlackHole · Linux: Monitor of …).")
+                             "To hear the other side of a call, pick a BlackHole Multi-Output device "
+                             "in 🎤 ▼ (see README → Live Meeting mode).")
 
     def _meeting_heard(self, text):
         self._heard.append(text)
@@ -696,7 +712,7 @@ class MainWindow(QWidget):
     def _update_dot_tooltip(self):
         pin = "ON" if self.cfg.get("always_on_top", True) else "OFF"
         msg = getattr(self, "_backend_msg", "Checking model…")
-        self.status_dot.setToolTip(f"{msg}\nAlways-on-top: {pin} (click or Ctrl+Shift+Q)")
+        self.status_dot.setToolTip(f"{msg}\nAlways-on-top: {pin} (click or ⌘⇧P)")
 
     def toggle_visibility(self):
         if self.isVisible() and not self.isMinimized():

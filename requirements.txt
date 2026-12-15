@@ -3,6 +3,8 @@ requests>=2.31.0
 SpeechRecognition>=3.10.0
 sounddevice>=0.4.6
 numpy>=1.24.0
+# macOS: float over full-screen Zoom/Teams + menu-bar-only mode
+pyobjc-framework-Cocoa>=10.0; sys_platform == "darwin"
 
 # Optional: system-wide Ctrl+Shift+H hotkey that works while the window is hidden
 # pynput>=1.7.6

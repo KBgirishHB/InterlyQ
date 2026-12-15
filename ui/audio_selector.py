@@ -63,7 +63,7 @@ class AudioSelector(QWidget):
             self.mic_btn.setToolTip("Voice input unavailable — install requirements (sounddevice, SpeechRecognition)")
 
     def _update_tooltip(self):
-        self.mic_btn.setToolTip(f"Voice input (Ctrl+M)\nDevice: {self.device_name or 'System default'}")
+        self.mic_btn.setToolTip(f"Voice input (⌘M)\nDevice: {self.device_name or 'System default'}")
         self.device_btn.setToolTip("Choose audio input device")
 
     def _rebuild_menu(self):

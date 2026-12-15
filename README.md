@@ -7,13 +7,14 @@
 ### Hears the question. Streams the answer. Before the silence gets awkward.
 
 A tiny always-on-top AI copilot for meetings and interviews. It listens all the time, spots questions as they're asked,<br>
-and streams **2–4 bullet answers word by word**, running **100% locally on your PC** with Ollama.
+and streams **2–4 bullet answers word by word**, running **100% locally on your Mac** with Ollama.
 
 [![Stars](https://img.shields.io/github/stars/InterlyQ/interlyQ?style=social)](https://github.com/InterlyQ/interlyQ/stargazers)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](requirements.txt)
 [![PySide6](https://img.shields.io/badge/UI-PySide6%20(LGPL)-41cd52)](https://doc.qt.io/qtforpython-6/)
 [![Local-first](https://img.shields.io/badge/local--first-Ollama-00A8FF)](#2-local-llm-ollama)
-[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](#requirements)
+[![Platforms](https://img.shields.io/badge/platform-macOS%2012%2B-black?logo=apple)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/InterlyQ/interlyQ/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
 [Quick start](#1-install) · [Live Meeting mode](#live-meeting-mode) · [Models](#2-local-llm-ollama) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
@@ -71,9 +72,9 @@ and streams **2–4 bullet answers word by word**, running **100% locally on you
 
 | | |
 |---|---|
-| OS | macOS 12+ (priority), Windows 10/11, Linux (X11/Wayland) |
-| Python | 3.10 or newer |
-| RAM | 8 GB minimum (`qwen2.5:3b`), 16 GB recommended (`qwen2.5:7b`) |
+| Mac | macOS 12 Monterey or newer; Apple Silicon (M1–M4) recommended, Intel works |
+| Python | 3.10 or newer (`brew install python@3.12`; the Xcode python3 is often 3.9) |
+| Memory | 8 GB minimum (`qwen2.5:3b`), 16 GB recommended (`qwen2.5:7b`) |
 | Model runtime | [Ollama](https://ollama.com), or a free Groq / NVIDIA API key |
 | Internet | Needed for speech-to-text (Google free recognizer) |
 
@@ -84,29 +85,23 @@ and streams **2–4 bullet answers word by word**, running **100% locally on you
 ```bash
 git clone https://github.com/InterlyQ/interlyQ.git
 cd interlyQ
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
 ```
 
-> **Linux:** `sudo apt install libportaudio2`. **macOS:** allow microphone access for your terminal the first time.
+That's it. `run.command` (step 4) creates the virtual environment and installs everything the first time.
 
 ## 2. Local LLM (Ollama)
 
 ```bash
-# macOS
-brew install ollama && ollama serve
-# Windows
-winget install Ollama.Ollama
-
+brew install ollama
+brew services start ollama      # background service, starts at login
 ollama pull qwen2.5:7b
 ```
 
-| Your machine | Model | Why |
+| Your Mac | Model | Why |
 |---|---|---|
-| 8 GB RAM | `qwen2.5:3b` | Fastest; still follows the bullet format |
-| **16 GB / Apple M1+** | **`qwen2.5:7b`** (default) | Best balance of speed, accuracy and JSON |
-| 32 GB+ / GPU | `qwen2.5:14b` | Richer lessons and quizzes |
+| 8 GB | `qwen2.5:3b` | Fastest; leaves memory for Zoom/Teams |
+| **16 GB (M1–M4)** | **`qwen2.5:7b`** (default) | Best balance of speed, accuracy and JSON |
+| 32 GB+ (Pro/Max) | `qwen2.5:14b` | Richer lessons and quizzes |
 
 Full guide: [INSTALL_OLLAMA.md](INSTALL_OLLAMA.md).
 
@@ -114,18 +109,27 @@ Full guide: [INSTALL_OLLAMA.md](INSTALL_OLLAMA.md).
 
 1. Get a free key: [console.groq.com/keys](https://console.groq.com/keys) or [build.nvidia.com](https://build.nvidia.com).
 2. Open **⚙ Settings → AI MODEL**, choose the provider and paste the key. You can also set it as an environment variable:
-   ```powershell
-   setx GROQ_API_KEY "your-key"      # or NVIDIA_API_KEY
+   ```bash
+   echo 'export GROQ_API_KEY="your-key"' >> ~/.zshrc    # or NVIDIA_API_KEY
    ```
 3. Defaults: `llama-3.1-8b-instant` (Groq) and `meta/llama-3.1-8b-instruct` (NIM).
 
 ## 4. Run it
 
-```bash
-python main.py
-```
+**Double-click `run.command`** in Finder. The first time, macOS may block it: right-click → **Open** → **Open**.
+It finds Python 3.10+, sets up `venv`, installs the requirements, starts Ollama if it isn't running, and opens interlyQ.
+
+> Downloaded with GitHub's **Download ZIP** and it won't run? Fix the permission once: `chmod +x run.command`
+
+**First launch: two permissions**
+1. **Microphone:** click **OK** when macOS asks (Live Meeting mode and 🎤 need it). If you missed it, go to System Settings → Privacy & Security → **Microphone** → enable **Terminal**.
+2. **Accessibility** (only if you installed `pynput` for the global ⌘⇧H hotkey): System Settings → Privacy & Security → **Accessibility** → enable **Terminal**.
+
+**Where it lives:** interlyQ runs as a **menu-bar app**, so there's no Dock icon. Look for the 💬 bubble icon in the menu bar. The window floats above everything, **including full-screen Zoom, Teams and Google Meet**, and follows you across Spaces. To get a normal Dock app instead, set `"mac_menu_bar_only": false` in `config.json`.
 
 The green **●** means the model is reachable. Live Meeting mode starts about a second later (🔴 LIVE badge).
+
+Prefer Terminal? `source venv/bin/activate && python main.py`
 
 ---
 
@@ -139,8 +143,12 @@ The green **●** means the model is reachable. Live Meeting mode starts about a
 | 4 | The answer streams in: `❓ question` and then 2–4 bullets |
 | 5 | A new question cancels the current answer (⏭) and streams its own immediately |
 
-- **Hear the other people on a call:** in **🎤 ▼**, pick a loopback device: Windows *Stereo Mix*, macOS [BlackHole](https://github.com/ExistentialAudio/BlackHole), Linux *Monitor of …*.
-- **Turn it on or off:** 🎙 in the top bar, or **Ctrl/Cmd+L**. To stop it starting on launch, set `"auto_start": false` under `meeting` in `config.json`.
+- **Hear the other people on a call** (macOS can't record app audio by default). Set this up once with [BlackHole](https://github.com/ExistentialAudio/BlackHole):
+  1. `brew install blackhole-2ch` (then restart the Mac or run `sudo killall coreaudiod`)
+  2. Open **Audio MIDI Setup** → **+** → **Create Multi-Output Device**. Tick your speakers or headphones **and** BlackHole 2ch, so you still hear the call.
+  3. Also click **+** → **Create Aggregate Device**. Tick your microphone **and** BlackHole 2ch, so interlyQ hears both sides.
+  4. In Zoom/Teams/Meet, set the **speaker** to the Multi-Output Device. In interlyQ **🎤 ▼**, pick the **Aggregate Device**.
+- **Turn it on or off:** 🎙 in the top bar, or **⌘L**. To stop it starting on launch, set `"auto_start": false` under `meeting` in `config.json`.
 - **Afterwards:** meeting Q&A goes to memory, so **🎓 → Quiz Me** or **Generate Flashcards** turns the meeting into study material.
 
 ## Instructor tools
@@ -155,27 +163,31 @@ The green **●** means the model is reachable. Live Meeting mode starts about a
 
 ## Keyboard shortcuts
 
-| Action | Windows / Linux | macOS |
-|---|---|---|
-| Send (Shift+Enter = new line) | Enter | Enter |
-| Live Meeting on / off | Ctrl+L | ⌘L |
-| Voice question | Ctrl+M | ⌘M |
-| Always-on-top | Ctrl+Shift+Q | ⌘⇧Q |
-| Hide / show | Ctrl+Shift+H | ⌘⇧H |
-| Close settings / back | Esc | Esc |
-| Quit | Ctrl+W | ⌘W |
+| Action | Keys |
+|---|---|
+| Send (⇧↩ = new line) | ↩ Return |
+| Live Meeting on / off | ⌘L |
+| Voice question | ⌘M |
+| Pin / unpin always-on-top | ⌘⇧P |
+| Hide / show | ⌘⇧H |
+| Close settings / back | Esc |
+| Quit | ⌘Q or ⌘W |
 
-> Hide/Show works while interlyQ has focus. To bring a hidden window back, double-click the tray icon, or `pip install pynput` for a system-wide hotkey.
+> ⌘⇧Q isn't used because macOS reserves it for **Log Out**. ⌘⇧H works while interlyQ has focus. To bring a hidden window back, use the menu-bar icon → **Show**, or `pip install pynput` for a system-wide hotkey.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| *"Ollama not detected"* | Run `ollama serve` (the desktop app also starts it) |
+| *"Ollama not detected"* | `brew services start ollama`, or open the Ollama app |
+| `run.command` "cannot be opened" | Right-click → **Open** once, or `chmod +x run.command` |
+| *"Python 3.10+ is required"* | `brew install python@3.12`, then double-click `run.command` again |
+| Window hidden behind a full-screen meeting | Check `pyobjc-framework-Cocoa` is installed (it's in requirements) and `mac_menu_bar_only` is `true` |
+| Can't find the app | It's in the **menu bar** (💬 icon), not the Dock |
 | *"Model 'x' not found"* | `ollama pull x`. The name must match `ollama list` exactly |
 | First answer is slow | The model is loading into RAM; later answers are fast (`keep_alive: 30m`) |
-| No 🔴 LIVE on start | Voice packages are missing: `pip install -r requirements.txt` (Linux: `libportaudio2`) |
-| It hears me but not the call | Select a loopback device (Stereo Mix / BlackHole) in 🎤 ▼ |
+| No 🔴 LIVE on start | Allow Microphone for Terminal (Privacy & Security), then relaunch |
+| It hears me but not the call | Set up BlackHole and pick the Aggregate Device (see Live Meeting mode) |
 | *"Speech service unavailable"* | Speech-to-text needs internet |
 | Red ● with Groq/NIM | API key missing or invalid |
 | Window off-screen | Delete the `window` block in `config.json` |
@@ -239,4 +251,4 @@ python -m unittest discover -s tests -v
 
 ## License
 
-Add a `LICENSE` file before publishing (MIT is a good default). Built with [PySide6](https://doc.qt.io/qtforpython-6/) (LGPL) and [Ollama](https://ollama.com).
+[MIT](LICENSE). Built with [PySide6](https://doc.qt.io/qtforpython-6/) (LGPL) and [Ollama](https://ollama.com).

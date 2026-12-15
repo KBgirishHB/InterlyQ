@@ -23,6 +23,7 @@ DEFAULTS = {
     "font_size": 12,
     "always_on_top": True,
     "minimize_to_tray": False,
+    "mac_menu_bar_only": True,     # macOS: no Dock icon; float over full-screen meeting apps
     "window": {"x": None, "y": None, "w": 380, "h": 520},
     # Audio
     "audio_device": None,          # sounddevice index (None = system default)
