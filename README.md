@@ -1,206 +1,242 @@
-# interlyQ v2.0
+<div align="center">
 
-A compact, always-on-top, Jarvis-style AI assistant for your desktop. Paste a conversation or ask a
-question and interlyQ finds the question in it and answers in short bullet points. It also has voice
-input (you choose the microphone), a Teach Me mode, flashcards, quizzes and bookmarks.
+<img src="assets/banner.svg" alt="interlyQ: live meeting copilot" width="820">
 
-Built with **PySide6** (LGPL). Runs on **macOS** (priority), **Windows** and **Linux**.
-The default model runs locally with **Ollama** and needs no API key. **Nvidia NIM** and **Groq** are
-available as cloud options.
+# interlyQ
 
-```
-┌─────────────────────────────────────┐
-│ interlyQ        🎓  ⚙   ●   ✕       │  ← drag handle
-├─────────────────────────────────────┤
-│  ❓ What is a REST API?              │
-│  • Architectural style for web APIs │
-│  • Uses HTTP verbs on resources     │
-│                         📋 ☆        │
-├─────────────────────────────────────┤
-│ [🎤▼] [Type question…     ] [Send ➤] │
-└─────────────────────────────────────┘
-```
+### Hears the question. Streams the answer. Before the silence gets awkward.
+
+A tiny always-on-top AI copilot for meetings and interviews. It listens all the time, spots questions as they're asked,<br>
+and streams **2–4 bullet answers word by word**, running **100% locally on your PC** with Ollama.
+
+[![Stars](https://img.shields.io/github/stars/InterlyQ/interlyQ?style=social)](https://github.com/InterlyQ/interlyQ/stargazers)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](requirements.txt)
+[![PySide6](https://img.shields.io/badge/UI-PySide6%20(LGPL)-41cd52)](https://doc.qt.io/qtforpython-6/)
+[![Local-first](https://img.shields.io/badge/local--first-Ollama-00A8FF)](#2-local-llm-ollama)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](#requirements)
+[![CI](https://github.com/InterlyQ/interlyQ/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+
+[Quick start](#1-install) · [Live Meeting mode](#live-meeting-mode) · [Models](#2-local-llm-ollama) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
+
+<!-- Add a demo here once recorded: <img src="assets/demo.gif" alt="interlyQ answering a live question" width="560"> -->
+
+</div>
 
 ---
 
-## 1. Installation
+> **Open it once and it works.** Live Meeting mode starts by itself. When someone asks *"what…"*, *"can you…"*,
+> *"tell me…"* or *"how does it work…"*, the answer is already streaming in the corner of your screen.
+> If a new question comes in mid-answer, interlyQ drops the old one and answers the new one right away.
+
+---
+
+## Why interlyQ?
+
+| | Typical AI chat | **interlyQ** |
+|---|---|---|
+| Where it lives | A browser tab you switch to | **Floating glass window, always on top** |
+| How you ask | Type, wait, read paragraphs | **It hears the question and streams 2–4 bullets** |
+| Mid-meeting follow-ups | You start over | **New question interrupts the old answer instantly** |
+| Privacy | Your audio and text go to the cloud | **Local model via Ollama; cloud is optional** |
+| Learning afterwards | Gone when the tab closes | **Bookmarks, flashcards and quizzes from the meeting** |
+| Cost | Subscription | **Free** |
+
+## Features
+
+- 🎙 **Live Meeting mode.** Listens all the time, transcribes each sentence and answers questions as soon as they're asked. Starts automatically.
+- ⚡ **Streaming answers.** Tokens appear as they're generated. Answers are capped at 180 tokens, so they arrive fast.
+- ⏭ **Never waits.** A new question cancels the answer that's still streaming and starts its own immediately.
+- 🧠 **Question extraction.** Paste a whole conversation and it finds every question and answers each one.
+- 🎧 **Any input device.** Built-in mic, USB, headset, or a loopback device to hear the other side of a call.
+- 🪟 **Jarvis-style glass UI.** Frameless, translucent, draggable and resizable. Opacity, colors and font are yours to set.
+- 📖 **Teach Me mode.** Step-by-step lessons ending in a 💡 key takeaway.
+- 🃏 **Flashcards and ❓ quizzes.** Made from a topic or from your last meeting, with flip cards, scoring and progress.
+- ⭐ **Bookmarks and notes.** Star any answer and export everything to Markdown.
+- 🔀 **Three providers.** Ollama (local), Groq or Nvidia NIM, with automatic fallback.
+- 🪙 **Token-frugal by design.** Output caps per task, clipped history, model kept loaded, JSON mode and local grading.
+
+## How it fits together
+
+```
+ meeting audio ──▶ sounddevice ──▶ utterance queue ──▶ speech-to-text ──▶ 🗣 transcript
+ (mic / loopback)   (records)       (never blocks)                              │
+                                                                question detector
+                                                                                │
+   glass window ◀── word-by-word stream ◀── Ollama / Groq / NIM ◀── prompt (≤1200 chars context)
+        │                                                                       ▲
+        └── ⭐ bookmarks · 🃏 flashcards · ❓ quiz ◀── SQLite memory (last 10 turns) ┘
+```
+
+## Requirements
+
+| | |
+|---|---|
+| OS | macOS 12+ (priority), Windows 10/11, Linux (X11/Wayland) |
+| Python | 3.10 or newer |
+| RAM | 8 GB minimum (`qwen2.5:3b`), 16 GB recommended (`qwen2.5:7b`) |
+| Model runtime | [Ollama](https://ollama.com), or a free Groq / NVIDIA API key |
+| Internet | Needed for speech-to-text (Google free recognizer) |
+
+---
+
+## 1. Install
 
 ```bash
-# 1) Install Ollama and pull a model. See INSTALL_OLLAMA.md
-ollama pull qwen2.5:7b
-
-# 2) Create a virtual environment
-python3 -m venv venv
+git clone https://github.com/InterlyQ/interlyQ.git
+cd interlyQ
+python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
-
-# 3) Install dependencies
 pip install -r requirements.txt
+```
 
-# 4) Run
+> **Linux:** `sudo apt install libportaudio2`. **macOS:** allow microphone access for your terminal the first time.
+
+## 2. Local LLM (Ollama)
+
+```bash
+# macOS
+brew install ollama && ollama serve
+# Windows
+winget install Ollama.Ollama
+
+ollama pull qwen2.5:7b
+```
+
+| Your machine | Model | Why |
+|---|---|---|
+| 8 GB RAM | `qwen2.5:3b` | Fastest; still follows the bullet format |
+| **16 GB / Apple M1+** | **`qwen2.5:7b`** (default) | Best balance of speed, accuracy and JSON |
+| 32 GB+ / GPU | `qwen2.5:14b` | Richer lessons and quizzes |
+
+Full guide: [INSTALL_OLLAMA.md](INSTALL_OLLAMA.md).
+
+## 3. Optional cloud models (Groq / NVIDIA NIM)
+
+1. Get a free key: [console.groq.com/keys](https://console.groq.com/keys) or [build.nvidia.com](https://build.nvidia.com).
+2. Open **⚙ Settings → AI MODEL**, choose the provider and paste the key. You can also set it as an environment variable:
+   ```powershell
+   setx GROQ_API_KEY "your-key"      # or NVIDIA_API_KEY
+   ```
+3. Defaults: `llama-3.1-8b-instant` (Groq) and `meta/llama-3.1-8b-instruct` (NIM).
+
+## 4. Run it
+
+```bash
 python main.py
 ```
 
-**Platform notes**
-- **macOS:** the first time you use the mic, allow microphone access for your terminal or Python
-  (System Settings → Privacy & Security → Microphone).
-- **Linux:** `sounddevice` needs PortAudio: `sudo apt install libportaudio2`. Some window managers
-  ignore always-on-top or tray icons.
-- **Windows:** nothing extra is needed.
-
-`config.json`, `interlyq_memory.db` and the files in `data/` are created on first run. `.gitignore`
-keeps them out of git because they can contain API keys and personal notes.
+The green **●** means the model is reachable. Live Meeting mode starts about a second later (🔴 LIVE badge).
 
 ---
 
-## 2. Choosing and switching models
+## Live Meeting mode
 
-### Which model fits the task?
-interlyQ's workload is **light-to-medium**:
-
-| Task | Output cap (tokens) | What it needs |
-|---|---|---|
-| Quick answer / question extraction | 400 | Instruction-following, short output |
-| Teach Me lesson | 900 | Clear step-by-step structure |
-| Flashcards / Quiz | 700 / 900 | Valid JSON |
-
-A **7B instruct model** is the best trade-off. Larger models add latency without much gain for
-3–6 bullet answers.
-
-| Provider | Recommended default | Higher quality | Lighter / faster |
-|---|---|---|---|
-| **Ollama (local)** | `qwen2.5:7b` | `qwen2.5:14b` | `qwen2.5:3b` (8 GB RAM machines) |
-| **Groq** | `llama-3.1-8b-instant` | `llama-3.3-70b-versatile` | — |
-| **Nvidia NIM** | `meta/llama-3.1-8b-instruct` | `meta/llama-3.3-70b-instruct` | — |
-
-### Switching providers
-1. Open **⚙ Settings → AI MODEL**.
-2. Pick **Provider**: Ollama / Nvidia NIM / Groq. The endpoint and model fill in for that provider.
-3. For NIM or Groq, paste an **API key**, or set an environment variable instead:
-   - `GROQ_API_KEY`: get one at https://console.groq.com/keys
-   - `NVIDIA_API_KEY`: get one at https://build.nvidia.com
-4. Click **Save & Close**. The status dot **●** turns green when the provider is reachable.
-
-**Auto-fallback** (on by default): if the selected provider fails, interlyQ retries with any other
-cloud provider that has an API key.
-
-**Per-task models (advanced):** in `config.json`, set `providers.<name>.task_models`. For example,
-use a small model for quick answers and a bigger one for lessons:
-```json
-"task_models": {"answer": "qwen2.5:3b", "teach": "qwen2.5:7b"}
-```
-
-### Token optimisation (built in)
-- Each task has an output cap (`max_tokens` in `config.json`).
-- Chat history is limited to the last 10 turns, and each stored message is clipped to 600 characters.
-- Short questions are sent as they are. Long conversations get a compact "detected questions" hint.
-- Ollama `keep_alive: 30m` keeps the model loaded, so it doesn't reload between questions.
-- Flashcards and quizzes use JSON mode and a 3,000-character source cap.
-- Quiz short answers are graded locally (fuzzy match), with no extra model call.
-
----
-
-## 3. Instructor features
-
-Open them from the **🎓** menu in the top bar or from **⚙ Settings → LEARNING**.
-
-| Feature | How to use |
+| Step | What happens |
 |---|---|
-| **📖 Teach Me** | Toggle the mode, or just type *"Teach me about binary search"*. You get a lesson with Step 1…N and a 💡 key takeaway. |
-| **🃏 Flashcards** | Type a topic in the input box, then choose **Generate Flashcards**. If the box is empty, cards are made from your recent conversation. Click a card to flip it. Use ◀ ▶ to move and 🔀 to shuffle. Decks are saved to `data/flashcards.json`; reopen them with **Saved Flashcards**. |
-| **❓ Quiz Me** | Works the same way (topic or recent chat). You get 3–5 multiple-choice or short-answer questions with instant feedback, an explanation, a score and a retry option. |
-| **⭐ Bookmarks** | Click ☆ under any answer. **View Bookmarks** lists them. **Export Notes** writes Markdown. |
-| **📊 Progress** | **Settings** shows `Questions: 42 \| Topics: 15 \| Quiz: 8/10`. |
+| 1 | interlyQ records sentence by sentence; a 0.8 s pause ends a sentence |
+| 2 | Each sentence is transcribed and shown as 🗣 *text* |
+| 3 | Questions are detected from their opening words (*what, how, why, can you, tell me, walk me…*) |
+| 4 | The answer streams in: `❓ question` and then 2–4 bullets |
+| 5 | A new question cancels the current answer (⏭) and streams its own immediately |
 
----
+- **Hear the other people on a call:** in **🎤 ▼**, pick a loopback device: Windows *Stereo Mix*, macOS [BlackHole](https://github.com/ExistentialAudio/BlackHole), Linux *Monitor of …*.
+- **Turn it on or off:** 🎙 in the top bar, or **Ctrl/Cmd+L**. To stop it starting on launch, set `"auto_start": false` under `meeting` in `config.json`.
+- **Afterwards:** meeting Q&A goes to memory, so **🎓 → Quiz Me** or **Generate Flashcards** turns the meeting into study material.
 
-## 4. Selecting the audio input device
+## Instructor tools
 
-- Click **▼** next to the 🎤 button and pick a device: built-in mic, USB mic, headset, and so on.
-  Use **↻ Refresh devices** after plugging one in.
-- You can also choose it in **⚙ Settings → AUDIO INPUT → Device**.
-- The choice is saved by **name**, so it's found again even if the system renumbers devices.
-  If nothing is selected, the system default is used.
-- Press **🎤** (or **Ctrl/Cmd+M**) and speak. The button pulses red and a level bar shows the input.
-  Recording stops after **2 seconds of silence**, and the text is sent automatically.
+| Tool | How |
+|---|---|
+| 📖 Teach Me | 🎓 → Teach Me mode, or type *"Teach me about binary search"* |
+| 🃏 Flashcards | Type a topic (or leave the box empty to use recent chat) → 🎓 → Generate Flashcards |
+| ❓ Quiz Me | Same as flashcards. 3–5 questions with instant feedback, explanations and a score |
+| ⭐ Bookmarks | Click ☆ under any answer. 🎓 → View Bookmarks / Export Notes (.md) |
+| 📊 Progress | ⚙ Settings shows `Questions · Topics · Quiz score` |
 
-> Speech-to-text uses Google's free web recognizer (internet required). Audio is captured with
-> `sounddevice`, so PyAudio isn't needed.
-
-### 🎙 Live Meeting mode
-Click **🎙** in the top bar (or press **Ctrl/Cmd+L**). interlyQ keeps listening and transcribes each
-sentence (🗣). When a sentence sounds like a question ("what…", "how…", "can you…", "tell me…"),
-the answer **streams in live**, word by word. It's kept short: 2–4 bullets, at most 180 tokens.
-- **Starts automatically** when interlyQ opens. To turn this off, set `meeting.auto_start` to
-  `false` in `config.json`.
-- Recording and transcription run in parallel, so it always keeps listening. If a new question is
-  asked mid-answer, the current answer stops (marked ⏭) and the new answer starts streaming at once.
-- To hear the **other people** on a call, choose a loopback input device: Windows *Stereo Mix*,
-  macOS [BlackHole](https://github.com/ExistentialAudio/BlackHole), Linux *Monitor of …*.
-- Settings live in `config.json` → `meeting` (`silence_seconds`, `context_chars`, `auto_answer`).
-- Press 🎙, ⏹ or Ctrl+L again to stop. Meeting Q&A is saved to memory, so **Quiz Me** and
-  **Flashcards** work on the meeting afterwards.
-
----
-
-## 5. Keyboard shortcuts
+## Keyboard shortcuts
 
 | Action | Windows / Linux | macOS |
 |---|---|---|
-| Send message | Enter (Shift+Enter = new line) | Enter |
-| Toggle always-on-top | Ctrl+Shift+Q | ⌘+Shift+Q |
-| Hide / show window | Ctrl+Shift+H | ⌘+Shift+H |
-| Start / stop voice | Ctrl+M | ⌘+M |
-| Live Meeting mode on / off | Ctrl+L | ⌘+L |
-| Close app | Ctrl+W | ⌘+W |
-| Close settings / go back | Esc | Esc |
+| Send (Shift+Enter = new line) | Enter | Enter |
+| Live Meeting on / off | Ctrl+L | ⌘L |
+| Voice question | Ctrl+M | ⌘M |
+| Always-on-top | Ctrl+Shift+Q | ⌘⇧Q |
+| Hide / show | Ctrl+Shift+H | ⌘⇧H |
+| Close settings / back | Esc | Esc |
+| Quit | Ctrl+W | ⌘W |
 
-The in-app Hide/Show shortcut only works while interlyQ has focus. To bring the window back once it's
-hidden, double-click the **tray icon**, or `pip install pynput` to get a system-wide Ctrl+Shift+H.
+> Hide/Show works while interlyQ has focus. To bring a hidden window back, double-click the tray icon, or `pip install pynput` for a system-wide hotkey.
 
-**Window:** drag from any empty area. Resize from the edges or the bottom-right grip (300×400 to
-600×800). The size and position are remembered.
+## Troubleshooting
 
----
-
-## 6. Troubleshooting
-
-| Problem | Fix |
+| Symptom | Fix |
 |---|---|
-| *"Ollama not detected"* | Start it: `ollama serve` (on macOS/Windows the desktop app also starts it). |
-| *"Model 'x' not found"* | `ollama pull x`. The name in Settings must match `ollama list` exactly. |
-| First answer is slow | The model is loading into RAM. Later answers are fast (keep_alive). |
-| Red status dot with NIM/Groq | The API key is missing or invalid. Check Settings or the environment variable. |
-| 🎤 does nothing / no devices | Run `pip install -r requirements.txt`. Linux: `sudo apt install libportaudio2`. macOS: grant microphone permission. |
-| *"Speech service unavailable"* | Voice recognition needs internet. |
-| Window lost off-screen | Delete the `window` section from `config.json`. |
-| Reset everything | Delete `config.json`, `interlyq_memory.db` and `data/*.json`. |
+| *"Ollama not detected"* | Run `ollama serve` (the desktop app also starts it) |
+| *"Model 'x' not found"* | `ollama pull x`. The name must match `ollama list` exactly |
+| First answer is slow | The model is loading into RAM; later answers are fast (`keep_alive: 30m`) |
+| No 🔴 LIVE on start | Voice packages are missing: `pip install -r requirements.txt` (Linux: `libportaudio2`) |
+| It hears me but not the call | Select a loopback device (Stereo Mix / BlackHole) in 🎤 ▼ |
+| *"Speech service unavailable"* | Speech-to-text needs internet |
+| Red ● with Groq/NIM | API key missing or invalid |
+| Window off-screen | Delete the `window` block in `config.json` |
 
-Run the core tests (no GUI needed):
+## Privacy and security
+
+- **Local by default.** With Ollama, prompts and answers never leave your machine.
+- **Speech-to-text** uses Google's free recognizer, so meeting audio clips are sent to Google. Offline Whisper is on the roadmap.
+- **Your data stays out of git.** `config.json` (API keys), `interlyq_memory.db` and `data/*.json` are in `.gitignore`.
+- **Be fair.** Tell people when you use an assistant in meetings or interviews, and follow your company's AI policy.
+
+## Project layout
+
+```
+interlyQ/
+├── main.py                 # python main.py
+├── core/                   # Qt-free logic: ai_engine (streaming), audio_manager (live listener),
+│                           # question_extractor, instructor, memory, bookmarks, config
+├── ui/                     # glass window, settings drawer, chat, flashcards, quiz, workers, styles
+├── assets/                 # logo.svg, banner.svg, icon.png
+├── tests/                  # python -m unittest discover -s tests
+└── .github/workflows/ci.yml
+```
+
+## Contributing
+
+PRs are welcome. Keep `core/` free of Qt imports so it stays unit-testable, and run the tests before opening a PR:
+
 ```bash
 python -m unittest discover -s tests -v
 ```
 
+## Roadmap
+
+- [x] Live Meeting mode with streaming and instant interrupt
+- [x] Teach Me, flashcards, quizzes, bookmarks
+- [ ] Offline speech-to-text (faster-whisper)
+- [ ] Screen and clipboard capture hotkey
+- [ ] Spaced repetition for flashcards
+- [ ] Answers from your own docs (local RAG)
+- [ ] One-click installers (PyInstaller + GitHub Releases)
+- [ ] API keys in the OS keychain
+
+## FAQ
+
+**Does it need the internet?** Only for speech-to-text and the optional cloud models. Typed questions with Ollama work offline.
+
+**Which model should I use?** `qwen2.5:7b` on 16 GB, `qwen2.5:3b` on 8 GB. See [Local LLM](#2-local-llm-ollama).
+
+**Can it answer before the speaker finishes?** It answers after a 0.8 s pause. Lower `meeting.silence_seconds` for even faster triggers.
+
 ---
 
-## 7. Packaging
+<div align="center">
 
-```bash
-chmod +x create_zip.sh
-./create_zip.sh        # creates ../interlyQ_Package.zip without venv, caches or personal data
-```
-On Windows without bash, run this from the folder that contains `interlyQ`:
-`Compress-Archive -Path interlyQ -DestinationPath interlyQ_Package.zip`
+**If interlyQ helps you, a ⭐ helps other people find it.**
 
-## Project structure
+[![Star History](https://api.star-history.com/svg?repos=InterlyQ/interlyQ&type=Date)](https://star-history.com/#InterlyQ/interlyQ&Date)
 
-```
-interlyQ/
-├── main.py                  # entry point
-├── ui/                      # PySide6 widgets (window, settings, chat, audio, flashcards, quiz, styles, worker)
-├── core/                    # Qt-free logic (ai_engine, memory, audio_manager, question_extractor,
-│                            #   instructor, bookmarks, config)
-├── assets/icon.png          # tray / window icon
-├── data/                    # bookmarks.json, flashcards.json (auto-generated)
-├── tests/test_core.py       # unit tests for core/
-└── .github/workflows/ci.yml # CI on macOS, Windows and Linux
-```
+</div>
+
+## License
+
+Add a `LICENSE` file before publishing (MIT is a good default). Built with [PySide6](https://doc.qt.io/qtforpython-6/) (LGPL) and [Ollama](https://ollama.com).
