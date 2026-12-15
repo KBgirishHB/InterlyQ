@@ -19,6 +19,8 @@ try:
 except ImportError:
     sr = None
 
+from core.question_extractor import pick_alternative
+
 
 class AudioError(Exception):
     """User-presentable audio error."""
@@ -123,13 +125,22 @@ class VoiceRecorder:
         return np.concatenate(frames).tobytes(), rate
 
     @staticmethod
-    def transcribe(pcm, rate, language="en-US"):
+    def transcribe(pcm, rate, language="en-US", hints=None):
+        """Speech -> text. With `hints` (meeting terms), pick the recognizer alternative
+        that contains them, e.g. "SD-WAN" over "SSB Bank"."""
         if sr is None:
             raise AudioError("Voice input needs 'SpeechRecognition' (pip install -r requirements.txt).")
         audio = sr.AudioData(pcm, rate, 2)
         recognizer = sr.Recognizer()
         try:
-            return recognizer.recognize_google(audio, language=language)
+            if not hints:
+                return recognizer.recognize_google(audio, language=language)
+            result = recognizer.recognize_google(audio, language=language, show_all=True)
+            options = [a.get("transcript", "") for a in (result or {}).get("alternative", [])
+                       if a.get("transcript")] if isinstance(result, dict) else []
+            if not options:
+                raise sr.UnknownValueError()
+            return pick_alternative(options, hints)
         except sr.UnknownValueError:
             raise AudioError("Sorry, I couldn't understand that. Please try again.")
         except sr.RequestError as exc:
@@ -153,6 +164,7 @@ class MeetingListener:
         self.recorder = VoiceRecorder(device=device, silence_seconds=silence_seconds,
                                       max_seconds=max_utterance, no_speech_timeout=float("inf"))
         self.language = language
+        self.hints = []  # meeting terms; set by the UI from the meeting context
 
     def run(self, stop_event, on_text, on_level=None, on_error=None):
         clips = queue.Queue()
@@ -163,7 +175,7 @@ class MeetingListener:
                 if clip is None:
                     return
                 try:
-                    text = VoiceRecorder.transcribe(*clip, language=self.language)
+                    text = VoiceRecorder.transcribe(*clip, language=self.language, hints=self.hints)
                 except AudioError as exc:
                     if on_error and "understand" not in str(exc):  # ignore unclear audio
                         on_error(str(exc))

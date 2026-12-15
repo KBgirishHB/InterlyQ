@@ -67,6 +67,39 @@ class LiveMeetingTests(unittest.TestCase):
         # ordinary words are left alone
         self.assertEqual(autocorrect("can you explain the policy", terms), "can you explain the policy")
 
+    def test_misheard_sdwan_by_sound_and_alias(self):
+        from core.question_extractor import autocorrect, context_aliases, context_terms
+        ctx = "Network team review of our SD-WAN rollout, MPLS, BGP, Fortinet firewalls."
+        terms = context_terms(ctx)
+        # the two real mishearings, with no alias written
+        self.assertEqual(autocorrect("did someone have configured the SSB Bank into the network", terms),
+                         "did someone have configured the SD-WAN into the network")
+        self.assertEqual(autocorrect("has anyone set up SD VAN", terms), "has anyone set up SD-WAN")
+        # ordinary words must not turn into acronyms
+        for plain in ("we need a backup plan", "the bank network is slow", "send the bandwidth report"):
+            self.assertEqual(autocorrect(plain, terms), plain)
+        # alias lines from the context box win, and their right side is not a term
+        ctx2 = ctx + "\nSD-WAN = SSB Bank, ESD one"
+        terms2, aliases = context_terms(ctx2), context_aliases(ctx2)
+        self.assertNotIn("SSB", terms2)
+        self.assertEqual(autocorrect("is ESD one live", terms2, aliases), "is SD-WAN live")
+
+    def test_pick_alternative(self):
+        from core.question_extractor import pick_alternative
+        opts = ["did someone configure SSB Bank", "did someone configure SD-WAN", "did someone configure SD one"]
+        self.assertEqual(pick_alternative(opts, ["SD-WAN", "MPLS"]), opts[1])
+        self.assertEqual(pick_alternative(opts, []), opts[0])
+
+    def test_fragments_and_followups(self):
+        from core.question_extractor import continues, is_followup, is_incomplete, question_start
+        self.assertTrue(question_start("um can you"))
+        self.assertTrue(is_incomplete("did someone have configured the SD-WAN into the"))
+        self.assertFalse(is_incomplete("did someone configure SD-WAN in the network"))
+        self.assertTrue(continues("into the network"))
+        self.assertTrue(is_followup("and what about MPLS"))
+        self.assertTrue(is_followup("what if it fails"))
+        self.assertFalse(is_followup("thanks everyone"))
+
     def test_config_migration_v1(self):
         import json
         with tempfile.TemporaryDirectory() as tmp:

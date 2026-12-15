@@ -138,7 +138,7 @@ class Config:
 
     def stats_text(self):
         s = self.data["stats"]
-        text = f"Questions: {s.get('questions', 0)} | Topics: {len(s.get('topics', []))}"
+        text = f"Asked so far: {s.get('questions', 0)} questions · {len(s.get('topics', []))} topics"
         if s.get("quiz_total"):
             text += f" | Quiz: {s['quiz_correct']}/{s['quiz_total']}"
         return text

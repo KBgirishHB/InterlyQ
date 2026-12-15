@@ -1,4 +1,5 @@
 """Frameless, translucent, always-on-top main window that wires everything together."""
+import time
 from collections import deque
 from pathlib import Path
 
@@ -15,8 +16,9 @@ from core.bookmarks import BookmarkManager
 from core.config import ASSETS_DIR, PROVIDERS
 from core.instructor import Instructor
 from core.memory import Memory
-from core.question_extractor import (autocorrect, build_user_prompt, context_terms, extract_topic,
-                                     looks_like_question, parse_teach_request)
+from core.question_extractor import (autocorrect, build_user_prompt, context_aliases, context_terms,
+                                     continues, extract_topic, is_followup, is_incomplete,
+                                     looks_like_question, parse_teach_request, question_start)
 from ui.audio_selector import AudioSelector
 from ui.chat_display import BookmarksView, ChatDisplay
 from ui.flashcard_view import FlashcardView
@@ -77,6 +79,13 @@ class MainWindow(QWidget):
         self._meeting = None          # Live Meeting listener
         self._live_stream = None      # (StreamWorker, card) of the answer streaming now
         self._heard = deque(maxlen=40)  # rolling meeting transcript
+        self._qa = deque(maxlen=4)      # earlier meeting (question, answer) pairs, for follow-ups
+        self._pending = []              # fragments of a question still being spoken
+        self._last_q = None             # (question, card, time) of the latest live question
+        self._terms, self._aliases = [], {}
+        self._settle = QTimer(self)
+        self._settle.setSingleShot(True)
+        self._settle.timeout.connect(self._flush_question)
         self._busy = False
         self._drag_offset = None
         self._tray_hint_shown = False
@@ -526,11 +535,14 @@ class MainWindow(QWidget):
         self._meeting = MeetingWorker(device, float(m.get("silence_seconds", 0.8)),
                                       int(m.get("max_utterance_seconds", 20)),
                                       self.cfg.get("speech_language", "en-US"))
+        self._meeting.listener.hints = self._terms  # prefer transcripts that contain these terms
         self._meeting.heard.connect(self._meeting_heard)
         self._meeting.level.connect(self.audio.set_level)
         self._meeting.error.connect(lambda e: self.chat.add_system("🎙 " + e, error=True))
         self._meeting.finished.connect(self._meeting_finished)
         self._heard.clear()
+        self._qa.clear()
+        self._pending, self._last_q = [], None
         self.show_chat()
         self.audio.set_listening(True)
         self._meeting.start()
@@ -544,37 +556,90 @@ class MainWindow(QWidget):
         meeting = self.cfg.data.setdefault("meeting", {})
         text, ok = QInputDialog.getMultiLineText(
             self, "Live Meeting context",
-            "What is this meeting about? Add key terms and acronyms, so misheard words get corrected.\n"
-            "Example: Network team review — SD-WAN rollout, MPLS, BGP, Fortinet, Cisco Meraki, firewall policy",
+            "What is this meeting about? Describe it in your own words and list key terms and acronyms.\n"
+            "Words that get misheard: one per line as  TERM = what it was heard as\n\n"
+            "Example:\nNetwork team review of our SD-WAN rollout, MPLS, BGP, Fortinet firewalls.\n"
+            "SD-WAN = SSB Bank, SD VAN",
             meeting.get("context", ""))
         if not ok:
             return False
         meeting["context"] = text.strip()
         self.cfg.save()
-        self._terms = context_terms(meeting["context"])
+        self._load_terms()
         if not starting:
             self.chat.add_system("🧭 Meeting context updated.")
         return True
 
+    def _load_terms(self):
+        context = self.cfg.get("meeting", {}).get("context", "")
+        self._terms, self._aliases = context_terms(context), context_aliases(context)
+        if self._meeting:
+            self._meeting.listener.hints = self._terms
+
+    # How a spoken question becomes one answer:
+    #  1. fragments split by a pause are collected until the speaker stops (settle timer);
+    #     a fragment ending mid-sentence ("…into the") waits longer for the rest
+    #  2. a fragment that carries on the last question ("into the network") right after it
+    #     restarts that answer with the full question instead of being lost
+    #  3. follow-ups ("and what about MPLS") are answered with the earlier Q&A as history
     def _meeting_heard(self, text):
-        # fix misheard terms using the meeting context, e.g. "SD VAN" -> "SD-WAN"
-        text = autocorrect(text, getattr(self, "_terms", None) or
-                           context_terms(self.cfg.get("meeting", {}).get("context", "")))
+        if not self._terms and not self._aliases:
+            self._load_terms()
+        text = autocorrect(text, self._terms, self._aliases)  # "SD VAN" / "SSB Bank" -> "SD-WAN"
         self._heard.append(text)
         self.chat.add_system("🗣 " + text)
-        if self.cfg.get("meeting", {}).get("auto_answer", True) and looks_like_question(text):
-            self._answer_live(text)
+        m = self.cfg.get("meeting", {})
+        if not m.get("auto_answer", True):
+            return
+        if self._pending:
+            self._pending.append(text)
+        elif (self._last_q and time.monotonic() - self._last_q[2] <= float(m.get("merge_seconds", 8))
+              and (is_incomplete(self._last_q[0]) or (continues(text) and not is_followup(text)))
+              and not looks_like_question(text)):
+            question = self._last_q[0]
+            self._cancel_live("  ↪ (question continued)", self._last_q[1])
+            if self._qa and self._qa[-1][0] == question:
+                self._qa.pop()
+            self._pending = [question, text]
+        elif question_start(text):
+            self._pending = [text]
+        else:
+            return
+        joined = " ".join(self._pending)
+        if len(self._pending) >= 5 or len(joined.split()) > 70:
+            self._settle.stop()
+            self._flush_question()
+            return
+        wait = m.get("pause_seconds", 1.6) if is_incomplete(joined) else m.get("settle_seconds", 0.5)
+        self._settle.start(int(float(wait) * 1000))
 
-    def _answer_live(self, question):
-        # A new question wins: stop the answer still streaming and start this one at once.
+    def _flush_question(self):
+        question, self._pending = " ".join(self._pending).strip(), []
+        recent = self._last_q and time.monotonic() - self._last_q[2] <= 120
+        if question and (looks_like_question(question) or (recent and is_followup(question))):
+            self._answer_live(question)
+
+    def _cancel_live(self, note, card=None):
         if self._live_stream is not None:
             old, old_card = self._live_stream
             old.cancel()
-            old_card.append_text("  ⏭ (new question)")
+            old_card.append_text(note)
             self._live_stream = None
-        context = " ".join(self._heard)[-int(self.cfg.get("meeting", {}).get("context_chars", 1200)):]
-        messages = [{"role": "user", "content": f"Transcript so far:\n{context}\n\nLatest question: {question}"}]
+        elif card is not None:
+            card.append_text(note)
+
+    def _answer_live(self, question):
+        # A new question wins: stop the answer still streaming and start this one at once.
+        self._cancel_live("  ⏭ (new question)")
+        m = self.cfg.get("meeting", {})
+        context = " ".join(self._heard)[-int(m.get("context_chars", 1200)):]
+        messages = []
+        for q, a in self._qa:  # earlier questions of this meeting, so follow-ups make sense
+            messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a[:600]}]
+        messages.append({"role": "user",
+                         "content": f"Transcript so far:\n{context}\n\nLatest question: {question}"})
         card = self.chat.add_stream(question)
+        self._last_q = (question, card, time.monotonic())
         meeting_context = self.cfg.get("meeting", {}).get("context", "").strip() or NO_CONTEXT
         system = MEETING_PROMPT.replace("{context}", meeting_context)
         worker = StreamWorker(self.engine, messages, system, task="meeting")
@@ -594,6 +659,7 @@ class MainWindow(QWidget):
         if error:
             card.append_text("⚠ " + error)
         elif text:
+            self._qa.append((question, text))
             self.memory.add("user", question)
             self.memory.add("assistant", text)
 
