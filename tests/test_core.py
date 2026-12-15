@@ -100,6 +100,48 @@ class LiveMeetingTests(unittest.TestCase):
         self.assertTrue(is_followup("what if it fails"))
         self.assertFalse(is_followup("thanks everyone"))
 
+    def test_speaker_stream_buffering(self):
+        import numpy as np
+        from core.system_audio import RATE, SystemAudioStream
+        s = SystemAudioStream()
+        s.push(np.full(4800, 0.5, dtype=np.float32))      # 100 ms at 48 kHz -> 1600 samples
+        block, _ = s.read(800)
+        self.assertEqual(block.shape, (800, 1))
+        self.assertEqual(int(block[0, 0]), int(0.5 * 32767))
+        s.read(800)
+        silent, _ = s.read(160)                             # nothing playing -> silence, not a hang
+        self.assertFalse(silent.any())
+        self.assertEqual(RATE, 16000)
+
+    def test_meeting_survives_silence(self):
+        import threading
+        import numpy as np
+        from core.audio_manager import Cancelled, VoiceRecorder
+
+        class Fake:  # 3 s silence, 0.5 s speech, then silence
+            def __init__(self):
+                self.n = 0
+
+            def read(self, frames):
+                self.n += 1
+                loud = 60 <= self.n < 70
+                return np.full((frames, 1), 8000 if loud else 0, dtype=np.int16), False
+
+        rec = VoiceRecorder(silence_seconds=0.5, max_seconds=1, no_speech_timeout=float("inf"))
+        rec_time = [0.0]
+        import core.audio_manager as am
+        real = am.time.time
+        am.time.time = lambda: rec_time.__setitem__(0, rec_time[0] + 0.05) or rec_time[0]
+        try:
+            pcm, rate = rec.capture(Fake(), 16000, threading.Event())
+        finally:
+            am.time.time = real
+        self.assertGreater(len(pcm), 0)
+        stopped = threading.Event()
+        stopped.set()
+        with self.assertRaises(Cancelled):
+            rec.capture(Fake(), 16000, stopped)
+
     def test_config_migration_v1(self):
         import json
         with tempfile.TemporaryDirectory() as tmp:

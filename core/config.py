@@ -47,7 +47,8 @@ DEFAULTS = {
     "meeting": {"silence_seconds": 0.7, "max_utterance_seconds": 20,
                 "context_chars": 1200, "auto_answer": True,
                 "context": "",           # meeting topic + key terms, asked when Live Meeting starts
-                "auto_start": True},   # start listening as soon as the app opens
+                "auto_start": True,    # start listening as soon as the app opens
+                "source": "speakers"}, # "speakers" = what the Mac plays (not your mic) | "mic"
     "temperature": 0.3,
     "num_ctx": 4096,               # Ollama context window
     "ollama_keep_alive": "30m",    # keep model in RAM, avoids slow reloads

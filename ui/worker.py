@@ -84,9 +84,10 @@ class MeetingWorker(QObject):
     error = Signal(str)
     finished = Signal()
 
-    def __init__(self, device=None, silence_seconds=0.8, max_utterance=20, language="en-US"):
+    def __init__(self, device=None, silence_seconds=0.8, max_utterance=20, language="en-US",
+                 source="speakers"):
         super().__init__()
-        self.listener = MeetingListener(device, silence_seconds, max_utterance, language)
+        self.listener = MeetingListener(device, silence_seconds, max_utterance, language, source)
         self._stop = threading.Event()
         self._thread = None
 

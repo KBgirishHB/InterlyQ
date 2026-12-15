@@ -149,6 +149,10 @@ class MainWindow(QWidget):
         menu.addAction(self.teach_action)
         menu.addAction("🎙 Live Meeting mode (⌘L)", self.toggle_meeting)
         menu.addAction("🧭 Meeting context…", self.edit_meeting_context)
+        self.speakers_action = QAction("🔊 Meeting hears speakers, not my mic", self, checkable=True)
+        self.speakers_action.setChecked(self.cfg.get("meeting", {}).get("source", "speakers") == "speakers")
+        self.speakers_action.toggled.connect(self.set_meeting_source)
+        menu.addAction(self.speakers_action)
         menu.addSeparator()
         menu.addAction("🃏 Generate Flashcards", self.generate_flashcards)
         menu.addAction("🗂 Saved Flashcards", self.show_saved_flashcards)
@@ -532,9 +536,12 @@ class MainWindow(QWidget):
         m = self.cfg.get("meeting", {})
         name = self.cfg.get("audio_device_name") or "System default"
         device = resolve_device(self.cfg.get("audio_device"), self.cfg.get("audio_device_name"))
+        source = m.get("source", "speakers")
+        if source == "speakers":
+            name = "Mac speakers / headphones audio — your mic is ignored"
         self._meeting = MeetingWorker(device, float(m.get("silence_seconds", 0.8)),
                                       int(m.get("max_utterance_seconds", 20)),
-                                      self.cfg.get("speech_language", "en-US"))
+                                      self.cfg.get("speech_language", "en-US"), source)
         self._meeting.listener.hints = self._terms  # prefer transcripts that contain these terms
         self._meeting.heard.connect(self._meeting_heard)
         self._meeting.level.connect(self.audio.set_level)
@@ -547,9 +554,17 @@ class MainWindow(QWidget):
         self.audio.set_listening(True)
         self._meeting.start()
         self._update_badge()
-        self.chat.add_system(f"🎙 Live Meeting mode ON · {name}. Questions are answered live as they are asked. "
-                             "To hear the other side of a call, pick a BlackHole Multi-Output device "
-                             "in 🎤 ▼ (see README → Live Meeting mode).")
+        self.chat.add_system(f"🎙 Live Meeting mode ON · listening to: {name}. "
+                             "Questions are answered live as they are asked.")
+
+    def set_meeting_source(self, speakers):
+        self.cfg.data.setdefault("meeting", {})["source"] = "speakers" if speakers else "mic"
+        self.cfg.save()
+        restart = bool(self._meeting and self._meeting.is_running())
+        self.chat.add_system("🔊 Live Meeting will hear " +
+                             ("the Mac's speakers / headphones only (not your mic)." if speakers
+                              else "the microphone selected in 🎤 ▼.") +
+                             (" Restart Live Meeting (⌘L twice) to apply." if restart else ""))
 
     def edit_meeting_context(self, starting=False):
         """Ask what the meeting is about. Keeps answers on-topic and powers auto-correction."""

@@ -143,11 +143,9 @@ Prefer Terminal? `source venv/bin/activate && python main.py`
 | 4 | The answer streams in: `❓ question` and then 2–4 bullets |
 | 5 | A new question cancels the current answer (⏭) and streams its own immediately |
 
-- **Hear the other people on a call** (macOS can't record app audio by default). Set this up once with [BlackHole](https://github.com/ExistentialAudio/BlackHole):
-  1. `brew install blackhole-2ch` (then restart the Mac or run `sudo killall coreaudiod`)
-  2. Open **Audio MIDI Setup** → **+** → **Create Multi-Output Device**. Tick your speakers or headphones **and** BlackHole 2ch, so you still hear the call.
-  3. Also click **+** → **Create Aggregate Device**. Tick your microphone **and** BlackHole 2ch, so interlyQ hears both sides.
-  4. In Zoom/Teams/Meet, set the **speaker** to the Multi-Output Device. In interlyQ **🎤 ▼**, pick the **Aggregate Device**.
+- **It hears the call, not you.** By default Live Meeting listens to what the Mac *plays*: built-in speakers, AirPods, a Jabra or any other Bluetooth headset. Your own mic is ignored, so your answers are never taken as questions. No extra drivers are needed (macOS 13+).
+  - First time: macOS asks for **Screen & System Audio Recording**. Allow it for **Terminal** (System Settings → Privacy & Security), then quit Terminal and start `run.command` again. Nothing on screen is recorded; only the sound is used.
+  - To use a microphone instead (e.g. an in-room meeting), untick **🎓 → 🔊 Meeting hears speakers, not my mic** and pick the mic in **🎤 ▼**.
 - **Turn it on or off:** 🎙 in the top bar, or **⌘L**. To stop it starting on launch, set `"auto_start": false` under `meeting` in `config.json`.
 - **Afterwards:** meeting Q&A goes to memory, so **🎓 → Quiz Me** or **Generate Flashcards** turns the meeting into study material.
 
@@ -180,14 +178,17 @@ Prefer Terminal? `source venv/bin/activate && python main.py`
 | Symptom | Fix |
 |---|---|
 | *"Ollama not detected"* | `brew services start ollama`, or open the Ollama app |
-| `run.command` "cannot be opened" | Right-click → **Open** once, or `chmod +x run.command` |
+| `run.command` blocked ("Done / Move to Bin") | macOS 15+: `xattr -dr com.apple.quarantine ~/Downloads/interlyQ-main`, or System Settings → Privacy & Security → **Open Anyway** |
+| `run.command` "permission denied" | `chmod +x run.command` |
+| `[Errno 86] Bad CPU type … flac-mac` | Apple Silicon needs a native encoder: `brew install flac`, then relaunch |
 | *"Python 3.10+ is required"* | `brew install python@3.12`, then double-click `run.command` again |
 | Window hidden behind a full-screen meeting | Check `pyobjc-framework-Cocoa` is installed (it's in requirements) and `mac_menu_bar_only` is `true` |
 | Can't find the app | It's in the **menu bar** (💬 icon), not the Dock |
 | *"Model 'x' not found"* | `ollama pull x`. The name must match `ollama list` exactly |
 | First answer is slow | The model is loading into RAM; later answers are fast (`keep_alive: 30m`) |
 | No 🔴 LIVE on start | Allow Microphone for Terminal (Privacy & Security), then relaunch |
-| It hears me but not the call | Set up BlackHole and pick the Aggregate Device (see Live Meeting mode) |
+| It hears me but not the call | Tick **🎓 → 🔊 Meeting hears speakers, not my mic**, and allow Terminal in Privacy & Security → Screen & System Audio Recording, then restart |
+| "can't hear the Mac's sound yet" | Same permission as above; macOS only applies it after Terminal is quit and reopened |
 | *"Speech service unavailable"* | Speech-to-text needs internet |
 | Red ● with Groq/NIM | API key missing or invalid |
 | Window off-screen | Delete the `window` block in `config.json` |

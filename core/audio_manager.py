@@ -10,9 +10,12 @@ import time
 
 try:
     import numpy as np
+except Exception:
+    np = None
+try:
     import sounddevice as sd
-except Exception:  # missing PortAudio / package -> voice disabled, app still runs
-    np = sd = None
+except Exception:  # missing PortAudio / package -> mic disabled, app still runs
+    sd = None
 
 try:
     import speech_recognition as sr
@@ -20,6 +23,7 @@ except ImportError:
     sr = None
 
 from core.question_extractor import pick_alternative
+from core.system_audio import SystemAudioError, SystemAudioStream, system_audio_supported
 
 
 class AudioError(Exception):
@@ -80,8 +84,8 @@ class VoiceRecorder:
         self.max_seconds = max_seconds
         self.no_speech_timeout = no_speech_timeout
 
-    def record(self, stop_event: threading.Event, on_level=None):
-        """Record until silence / stop. Returns (pcm16_bytes, sample_rate)."""
+    def open_mic(self):
+        """(stream, rate) for the selected microphone."""
         if sd is None:
             raise AudioError("Voice input needs 'sounddevice' and 'numpy' (pip install -r requirements.txt).")
         try:
@@ -89,37 +93,50 @@ class VoiceRecorder:
         except Exception as exc:
             raise AudioError(f"Microphone not available: {exc}")
         rate = int(info.get("default_samplerate") or 16000)
+        return sd.InputStream(device=self.device, channels=1, samplerate=rate, dtype="int16",
+                              blocksize=max(256, int(rate * 0.05))), rate
+
+    def record(self, stop_event: threading.Event, on_level=None):
+        """Record one utterance from the mic until silence / stop. Returns (pcm16_bytes, rate)."""
+        stream, rate = self.open_mic()
+        try:
+            with stream:
+                return self.capture(stream, rate, stop_event, on_level)
+        except sd.PortAudioError as exc:
+            raise AudioError(f"Microphone error: {exc}")
+
+    def capture(self, stream, rate, stop_event, on_level=None):
+        """Read one utterance from an already open stream (mic or speakers)."""
         block = max(256, int(rate * 0.05))            # 50 ms blocks
         frames, ambient = [], []
         started, silent = False, 0.0
         t0 = time.time()
-        try:
-            with sd.InputStream(device=self.device, channels=1, samplerate=rate,
-                                dtype="int16", blocksize=block) as stream:
-                while not stop_event.is_set():
-                    data, _overflow = stream.read(block)
-                    chunk = data.copy()
-                    rms = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
-                    elapsed = time.time() - t0
-                    frames.append(chunk)
-                    if on_level:
-                        on_level(min(1.0, rms / 3000.0))
-                    if elapsed < 0.4:                 # calibrate to room noise
-                        ambient.append(rms)
-                        continue
-                    threshold = max(350.0, (sum(ambient) / len(ambient)) * 2.5 if ambient else 0)
-                    if rms > threshold:
-                        started, silent = True, 0.0
-                    elif started:
-                        silent += block / rate
-                        if silent >= self.silence_seconds:
-                            break
-                    if not started and elapsed > self.no_speech_timeout:
-                        raise AudioError("No speech detected. Check the selected microphone.")
-                    if elapsed > self.max_seconds:
-                        break
-        except sd.PortAudioError as exc:
-            raise AudioError(f"Microphone error: {exc}")
+        while not stop_event.is_set():
+            data, _overflow = stream.read(block)
+            chunk = data.copy()
+            rms = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
+            elapsed = time.time() - t0
+            frames.append(chunk)
+            if on_level:
+                on_level(min(1.0, rms / 3000.0))
+            if elapsed < 0.4:                 # calibrate to room noise
+                ambient.append(rms)
+                continue
+            threshold = max(350.0, (sum(ambient) / len(ambient)) * 2.5 if ambient else 0)
+            if rms > threshold:
+                if not started:
+                    t_speech = time.time()
+                started, silent = True, 0.0
+            elif started:
+                silent += block / rate
+                if silent >= self.silence_seconds:
+                    break
+            elif len(frames) > int(rate / block):     # keep only ~1 s of lead-in silence
+                frames.pop(0)
+            if not started and elapsed > self.no_speech_timeout:
+                raise AudioError("No speech detected. Check the selected microphone.")
+            if started and time.time() - t_speech > self.max_seconds:  # very long sentence
+                break
         if not started:
             raise Cancelled("Listening cancelled.")
         return np.concatenate(frames).tobytes(), rate
@@ -160,11 +177,24 @@ class MeetingListener:
     so no speech is lost while the previous sentence is being transcribed.
     """
 
-    def __init__(self, device=None, silence_seconds=0.8, max_utterance=20, language="en-US"):
+    def __init__(self, device=None, silence_seconds=0.8, max_utterance=20, language="en-US",
+                 source="speakers"):
         self.recorder = VoiceRecorder(device=device, silence_seconds=silence_seconds,
                                       max_seconds=max_utterance, no_speech_timeout=float("inf"))
         self.language = language
+        self.source = source  # "speakers" = what the Mac plays (default), "mic" = microphone
         self.hints = []  # meeting terms; set by the UI from the meeting context
+
+    def open(self, on_error=None):
+        """(stream, rate, label). Speakers by default; the mic only if chosen or unsupported."""
+        if self.source == "speakers":
+            if system_audio_supported():
+                stream = SystemAudioStream()
+                return stream, stream.rate, "speakers"
+            if on_error:
+                on_error("Listening to the speakers needs macOS 13+. Using the microphone instead.")
+        stream, rate = self.recorder.open_mic()
+        return stream, rate, "mic"
 
     def run(self, stop_event, on_text, on_level=None, on_error=None):
         clips = queue.Queue()
@@ -183,14 +213,22 @@ class MeetingListener:
                 if text.strip():
                     on_text(text.strip())
 
+        stream, rate, _label = self.open(on_error)
         worker = threading.Thread(target=transcriber, daemon=True)
         worker.start()
         try:
-            while not stop_event.is_set():
-                try:
-                    clips.put(self.recorder.record(stop_event, on_level))
-                except Cancelled:
-                    break
+            with stream:  # one stream for the whole meeting: nothing is lost between sentences
+                while not stop_event.is_set():
+                    try:
+                        clips.put(self.recorder.capture(stream, rate, stop_event, on_level))
+                    except Cancelled:
+                        break
+        except SystemAudioError as exc:
+            raise AudioError(str(exc))
+        except Exception as exc:
+            if sd is not None and isinstance(exc, sd.PortAudioError):
+                raise AudioError(f"Microphone error: {exc}")
+            raise
         finally:
             clips.put(None)
             worker.join(timeout=15)  # let the last sentence finish transcribing
