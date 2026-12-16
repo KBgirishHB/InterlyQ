@@ -22,7 +22,7 @@ from core.question_extractor import (autocorrect, build_user_prompt, context_ali
 from ui.audio_selector import AudioSelector
 from ui.chat_display import BookmarksView, ChatDisplay
 from ui.flashcard_view import FlashcardView
-from ui.mac import IS_MAC, float_window
+from ui.mac import IS_MAC, float_window, hide_from_capture
 from ui.quiz_view import QuizView
 from ui.settings_panel import SettingsPanel
 from ui.styles import build_stylesheet
@@ -153,6 +153,10 @@ class MainWindow(QWidget):
         self.speakers_action.setChecked(self.cfg.get("meeting", {}).get("source", "speakers") == "speakers")
         self.speakers_action.toggled.connect(self.set_meeting_source)
         menu.addAction(self.speakers_action)
+        self.share_action = QAction("🙈 Hide from screen share (⌘⇧S)", self, checkable=True)
+        self.share_action.setChecked(self.cfg.get("hide_from_screen_share", True))
+        self.share_action.toggled.connect(self.toggle_share_hide)
+        menu.addAction(self.share_action)
         menu.addSeparator()
         menu.addAction("🃏 Generate Flashcards", self.generate_flashcards)
         menu.addAction("🗂 Saved Flashcards", self.show_saved_flashcards)
@@ -256,6 +260,7 @@ class MainWindow(QWidget):
         # ⌘⇧Q is reserved by macOS (Log Out), so pin/unpin uses ⌘⇧P.
         bind("Ctrl+Shift+P", self.toggle_on_top)
         bind("Ctrl+Shift+H", self.toggle_visibility)
+        bind("Ctrl+Shift+S", lambda: self.toggle_share_hide(None))
         bind("Ctrl+W", self.quit_app)
         bind("Ctrl+Q", self.quit_app)
         bind("Ctrl+M", self.toggle_voice)
@@ -323,6 +328,7 @@ class MainWindow(QWidget):
         super().showEvent(event)
         # macOS: float above full-screen Zoom/Teams and follow across Spaces
         float_window(self, self.cfg.get("always_on_top", True))
+        hide_from_capture(self, self.cfg.get("hide_from_screen_share", True))
 
     def resizeEvent(self, event):
         self.grip.move(self.width() - self.grip.width() - 3, self.height() - self.grip.height() - 3)
@@ -569,13 +575,20 @@ class MainWindow(QWidget):
     def edit_meeting_context(self, starting=False):
         """Ask what the meeting is about. Keeps answers on-topic and powers auto-correction."""
         meeting = self.cfg.data.setdefault("meeting", {})
-        text, ok = QInputDialog.getMultiLineText(
-            self, "Live Meeting context",
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle("Live Meeting context")
+        dialog.setOption(QInputDialog.InputDialogOption.UsePlainTextEditForTextInput)
+        dialog.setTextValue(meeting.get("context", ""))
+        dialog.setLabelText(
             "What is this meeting about? Describe it in your own words and list key terms and acronyms.\n"
             "Words that get misheard: one per line as  TERM = what it was heard as\n\n"
             "Example:\nNetwork team review of our SD-WAN rollout, MPLS, BGP, Fortinet firewalls.\n"
-            "SD-WAN = SSB Bank, SD VAN",
-            meeting.get("context", ""))
+            "SD-WAN = SSB Bank, SD VAN")
+        if self.cfg.get("hide_from_screen_share", True):  # keep this box out of screen shares too
+            QTimer.singleShot(0, lambda: hide_from_capture(dialog, True))
+        ok = dialog.exec() == QInputDialog.DialogCode.Accepted
+        text = dialog.textValue()
+        dialog.deleteLater()
         if not ok:
             return False
         meeting["context"] = text.strip()
@@ -816,10 +829,25 @@ class MainWindow(QWidget):
         self.chat.add_system(f"📌 Always on top: {'ON' if on else 'OFF'}")
         self._update_dot_tooltip()
 
+    def toggle_share_hide(self, hidden=None):
+        if not isinstance(hidden, bool):  # shortcut: flip the current setting
+            hidden = not self.cfg.get("hide_from_screen_share", True)
+        self.cfg.set("hide_from_screen_share", hidden)
+        hide_from_capture(self, hidden)
+        if self.share_action.isChecked() != hidden:
+            self.share_action.blockSignals(True)
+            self.share_action.setChecked(hidden)
+            self.share_action.blockSignals(False)
+        self.chat.add_system("🙈 Hidden from screen share and recordings (you still see it)." if hidden
+                             else "👁 Visible in screen share and recordings.")
+        self._update_dot_tooltip()
+
     def _update_dot_tooltip(self):
         pin = "ON" if self.cfg.get("always_on_top", True) else "OFF"
+        share = "hidden" if self.cfg.get("hide_from_screen_share", True) else "visible"
         msg = getattr(self, "_backend_msg", "Checking model…")
-        self.status_dot.setToolTip(f"{msg}\nAlways-on-top: {pin} (click or ⌘⇧P)")
+        self.status_dot.setToolTip(f"{msg}\nAlways-on-top: {pin} (click or ⌘⇧P)\n"
+                                   f"Screen share: {share} (⌘⇧S)")
 
     def toggle_visibility(self):
         if self.isVisible() and not self.isMinimized():

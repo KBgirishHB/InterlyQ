@@ -22,6 +22,7 @@ DEFAULTS = {
     "accent_color": "#00A8FF",
     "font_size": 12,
     "always_on_top": True,
+    "hide_from_screen_share": True,  # macOS: you see the window, screen shares/recordings don't
     "minimize_to_tray": False,
     "mac_menu_bar_only": True,     # macOS: no Dock icon; float over full-screen meeting apps
     "window": {"x": None, "y": None, "w": 380, "h": 520},

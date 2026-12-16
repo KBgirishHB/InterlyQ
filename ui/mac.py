@@ -47,3 +47,22 @@ def float_window(widget, on_top=True):
         return True
     except Exception:
         return False  # pyobjc missing: Qt's own always-on-top still works (not over full-screen)
+
+
+_SHARING_NONE, _SHARING_READ_ONLY = 0, 1   # NSWindowSharingType
+
+
+def hide_from_capture(widget, hidden=True):
+    """Keep the window visible to you but out of screen shares and recordings
+    (Zoom / Teams / Meet / QuickTime). Some capture tools on newer macOS may ignore it."""
+    if not IS_MAC:
+        return False
+    try:
+        import objc
+        ns_window = objc.objc_object(c_void_p=int(widget.winId())).window()
+        if ns_window is None:
+            return False
+        ns_window.setSharingType_(_SHARING_NONE if hidden else _SHARING_READ_ONLY)
+        return True
+    except Exception:
+        return False
