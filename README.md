@@ -2,134 +2,162 @@
 
 <img src="assets/banner.svg" alt="interlyQ: live meeting copilot" width="820">
 
-# interlyQ
+# interlyQ for macOS
 
-### Hears the question. Streams the answer. Before the silence gets awkward.
+### Hears the question. Streams the answer.
 
-A tiny always-on-top AI copilot for meetings and interviews. It listens all the time, spots questions as they're asked,<br>
-and streams **2–4 bullet answers word by word**, running **100% locally on your Mac** with Ollama.
+A small, always-on-top AI copilot for meetings. It listens to the call, spots each question as it's asked<br>
+and streams a **confident, one-paragraph answer** word by word, running **locally on your Mac** with Ollama.
 
-[![Stars](https://img.shields.io/github/stars/InterlyQ/interlyQ?style=social)](https://github.com/InterlyQ/interlyQ/stargazers)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](requirements.txt)
 [![PySide6](https://img.shields.io/badge/UI-PySide6%20(LGPL)-41cd52)](https://doc.qt.io/qtforpython-6/)
-[![Local-first](https://img.shields.io/badge/local--first-Ollama-00A8FF)](#2-local-llm-ollama)
-[![Platforms](https://img.shields.io/badge/platform-macOS%2012%2B-black?logo=apple)](#requirements)
+[![Local-first](https://img.shields.io/badge/local--first-Ollama-00A8FF)](#step-4-install-ollama-and-the-qwen25-model)
+[![macOS](https://img.shields.io/badge/macOS-13%2B-black?logo=apple)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![CI](https://github.com/InterlyQ/interlyQ/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
-[Quick start](#1-install) · [Live Meeting mode](#live-meeting-mode) · [Models](#2-local-llm-ollama) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
+[Install](#install-step-by-step) · [Live Meeting](#live-meeting-mode) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Update](#updating-to-a-new-version)
 
-<!-- Add a demo here once recorded: <img src="assets/demo.gif" alt="interlyQ answering a live question" width="560"> -->
+Created by **Girish HB** · Windows users: use the separate **interlyQ-win** edition.
 
 </div>
 
 ---
 
-> **Open it once and it works.** Live Meeting mode starts by itself. When someone asks *"what…"*, *"can you…"*,
-> *"tell me…"* or *"how does it work…"*, the answer is already streaming in the corner of your screen.
-> If a new question comes in mid-answer, interlyQ drops the old one and answers the new one right away.
+## What it does
 
----
-
-## Why interlyQ?
-
-| | Typical AI chat | **interlyQ** |
-|---|---|---|
-| Where it lives | A browser tab you switch to | **Floating glass window, always on top** |
-| How you ask | Type, wait, read paragraphs | **It hears the question and streams 2–4 bullets** |
-| Mid-meeting follow-ups | You start over | **New question interrupts the old answer instantly** |
-| Privacy | Your audio and text go to the cloud | **Local model via Ollama; cloud is optional** |
-| Learning afterwards | Gone when the tab closes | **Bookmarks, flashcards and quizzes from the meeting** |
-| Cost | Subscription | **Free** |
-
-## Features
-
-- 🎙 **Live Meeting mode.** Listens all the time, transcribes each sentence and answers questions as soon as they're asked. Starts automatically.
-- ⚡ **Streaming answers.** Tokens appear as they're generated. Answers are capped at 180 tokens, so they arrive fast.
-- ⏭ **Never waits.** A new question cancels the answer that's still streaming and starts its own immediately.
-- 🧠 **Question extraction.** Paste a whole conversation and it finds every question and answers each one.
-- 🎧 **Any input device.** Built-in mic, USB, headset, or a loopback device to hear the other side of a call.
-- 🪟 **Jarvis-style glass UI.** Frameless, translucent, draggable and resizable. Opacity, colors and font are yours to set.
-- 📖 **Teach Me mode.** Step-by-step lessons ending in a 💡 key takeaway.
-- 🃏 **Flashcards and ❓ quizzes.** Made from a topic or from your last meeting, with flip cards, scoring and progress.
-- ⭐ **Bookmarks and notes.** Star any answer and export everything to Markdown.
-- 🔀 **Three providers.** Ollama (local), Groq or Nvidia NIM, with automatic fallback.
-- 🪙 **Token-frugal by design.** Output caps per task, clipped history, model kept loaded, JSON mode and local grading.
-
-## How it fits together
-
-```
- meeting audio ──▶ sounddevice ──▶ utterance queue ──▶ speech-to-text ──▶ 🗣 transcript
- (mic / loopback)   (records)       (never blocks)                              │
-                                                                question detector
-                                                                                │
-   glass window ◀── word-by-word stream ◀── Ollama / Groq / NIM ◀── prompt (≤1200 chars context)
-        │                                                                       ▲
-        └── ⭐ bookmarks · 🃏 flashcards · ❓ quiz ◀── SQLite memory (last 10 turns) ┘
-```
+- 🎙 **Live Meeting mode.** Starts by itself, listens all the time and answers questions as they're asked.
+- 🔊 **Hears the call, not you.** It listens to what the Mac *plays* (built-in speakers, AirPods, Jabra or any Bluetooth headset), so your own spoken answers are never taken as questions.
+- 🧭 **Meeting context.** Before it starts listening, you describe the meeting. Answers stay on that topic, and misheard terms are corrected ("SD VAN" or "SSB Bank" becomes **SD-WAN**).
+- 🔗 **Understands follow-ups.** "And how long did it take?" is answered as part of the earlier question. A question broken up by a pause is joined back together.
+- ⚡ **Streaming answers.** One confident paragraph of 3–5 sentences, starting with the direct answer. A new question interrupts the old answer straight away (⏭).
+- 🙈 **Hidden from screen share.** You see the window; Zoom, Teams, Meet and screen recordings don't.
+- 📌 **Always on top,** including over full-screen meetings, on every Space. Lives in the menu bar.
+- 📖 **Teach Me, 🃏 flashcards, ❓ quizzes, ⭐ bookmarks.** Turn a meeting into study notes afterwards.
+- 🔀 **Three AI providers.** Ollama (local, default), Groq or NVIDIA NIM, with automatic fallback.
 
 ## Requirements
 
 | | |
 |---|---|
-| Mac | macOS 12 Monterey or newer; Apple Silicon (M1–M4) recommended, Intel works |
-| Python | 3.10 or newer (`brew install python@3.12`; the Xcode python3 is often 3.9) |
-| Memory | 8 GB minimum (`qwen2.5:3b`), 16 GB recommended (`qwen2.5:7b`) |
-| Model runtime | [Ollama](https://ollama.com), or a free Groq / NVIDIA API key |
-| Internet | Needed for speech-to-text (Google free recognizer) |
+| Mac | **macOS 13 Ventura or newer** (needed to hear the speakers). Apple Silicon M1–M4 recommended; Intel works |
+| Memory | 16 GB recommended for `qwen2.5:7b`; 8 GB works with `qwen2.5:3b` |
+| Disk | About 6 GB (Python packages about 1 GB, model about 4.7 GB) |
+| Internet | Needed for speech-to-text (Google's free recognizer) and for the first install |
+| Tools | Homebrew, Python 3.10+, flac and Ollama. Install steps are below. **VS Code is not needed.** |
 
 ---
 
-## 1. Install
+## Install, step by step
+
+Open **Terminal** (⌘ Space, type *Terminal*, press Return) and follow the steps in order. Each step only needs doing once.
+
+### Step 1: Install Homebrew
+
+Homebrew is the Mac package manager: [brew.sh](https://brew.sh)
 
 ```bash
-git clone https://github.com/InterlyQ/interlyQ.git
-cd interlyQ
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-That's it. `run.command` (step 4) creates the virtual environment and installs everything the first time.
+On Apple Silicon, when it finishes, run the two `echo … >> ~/.zprofile` and `eval …` lines it prints. That puts `brew` on your PATH. Then check it:
 
-## 2. Local LLM (Ollama)
+```bash
+brew --version
+```
+
+### Step 2: Install Python 3.12
+
+The `python3` that comes with macOS is often 3.9, which is too old.
+
+```bash
+brew install python@3.12
+python3.12 --version
+```
+
+### Step 3: Install flac (needed for speech-to-text)
+
+```bash
+brew install flac
+```
+
+The flac bundled inside SpeechRecognition is Intel-only, so without this step Apple Silicon Macs show `[Errno 86] Bad CPU type`. `run.command` also tries to install flac for you.
+
+### Step 4: Install Ollama and the qwen2.5 model
+
+**Option A: the Ollama app (easiest).** Download it from [ollama.com/download/mac](https://ollama.com/download/mac), unzip it, drag **Ollama** into **Applications** and open it once (🦙 appears in the menu bar).
+
+**Option B: Homebrew.**
 
 ```bash
 brew install ollama
-brew services start ollama      # background service, starts at login
-ollama pull qwen2.5:7b
+brew services start ollama        # runs in the background and starts at login
 ```
 
-| Your Mac | Model | Why |
+Then download the model (about 4.7 GB, one time). Model page: [ollama.com/library/qwen2.5](https://ollama.com/library/qwen2.5)
+
+```bash
+ollama pull qwen2.5:7b
+ollama list                       # should show qwen2.5:7b
+curl http://localhost:11434       # should print "Ollama is running"
+```
+
+You don't need to keep `ollama run qwen2.5:7b` open. interlyQ talks to the Ollama background service directly. If you opened a chat, leave it with `/bye`.
+
+| Your Mac | Model to pull | Size |
 |---|---|---|
-| 8 GB | `qwen2.5:3b` | Fastest; leaves memory for Zoom/Teams |
-| **16 GB (M1–M4)** | **`qwen2.5:7b`** (default) | Best balance of speed, accuracy and JSON |
-| 32 GB+ (Pro/Max) | `qwen2.5:14b` | Richer lessons and quizzes |
+| 8 GB | `qwen2.5:3b` | ~1.9 GB |
+| **16 GB** | **`qwen2.5:7b`** (default) | ~4.7 GB |
+| 32 GB+ | `qwen2.5:14b` | ~9 GB |
 
-Full guide: [INSTALL_OLLAMA.md](INSTALL_OLLAMA.md).
+If you pull a different model, choose the same name in **⚙ Settings → AI MODEL**. It must match `ollama list` exactly. More detail: [INSTALL_OLLAMA.md](INSTALL_OLLAMA.md).
 
-## 3. Optional cloud models (Groq / NVIDIA NIM)
+### Step 5: Download interlyQ
 
-1. Get a free key: [console.groq.com/keys](https://console.groq.com/keys) or [build.nvidia.com](https://build.nvidia.com).
-2. Open **⚙ Settings → AI MODEL**, choose the provider and paste the key. You can also set it as an environment variable:
-   ```bash
-   echo 'export GROQ_API_KEY="your-key"' >> ~/.zshrc    # or NVIDIA_API_KEY
+**Option A: Download ZIP.** On the GitHub page, click **Code → Download ZIP** and double-click the zip in Downloads. You get a folder like `~/Downloads/interlyQ-main`.
+
+**Option B: git.**
+
+```bash
+cd ~ && git clone https://github.com/InterlyQ/interlyQ.git
+```
+
+### Step 6: Let macOS run the launcher
+
+Files downloaded from the internet are blocked, and Download ZIP removes the "can run" permission. Fix both once. Use your real folder path; for Option B it's `~/interlyQ`.
+
+```bash
+cd ~/Downloads/interlyQ-main
+xattr -dr com.apple.quarantine .
+chmod +x run.command
+```
+
+### Step 7: Start interlyQ
+
+**Double-click `run.command`** in Finder. If you prefer Terminal, run `bash run.command` inside the folder.
+
+The first run takes about 2 minutes. It finds Python 3.10+, creates a `venv` folder, installs the requirements, installs flac if it's missing, starts Ollama and opens interlyQ. Later runs start in seconds. Keep the Terminal window open while you use the app.
+
+### Step 8: Give the permissions (first launch)
+
+| macOS asks for | Allow it for | Why |
+|---|---|---|
+| **Screen & System Audio Recording** (macOS 15) or **Screen Recording** (macOS 13–14) | **Terminal** | To hear the meeting through the speakers. Only the sound is used; nothing on screen is recorded |
+| **Microphone** | **Terminal** | Only for 🎤 voice questions and the optional mic mode |
+
+You'll find these in System Settings → **Privacy & Security**. After you switch one on, **quit Terminal completely (⌘Q)** and double-click `run.command` again. macOS only applies the permission after a restart.
+
+### Step 9: First meeting
+
+1. Look for the **💬 icon in the menu bar**. There is no Dock icon. The green **●** means the model is reachable.
+2. Live Meeting starts by itself and asks for the **meeting context**. Describe the meeting and add a `TERM = misheard words` line for any word that keeps getting misheard:
    ```
-3. Defaults: `llama-3.1-8b-instant` (Groq) and `meta/llama-3.1-8b-instruct` (NIM).
+   Network team review of our SD-WAN rollout, MPLS, BGP, Fortinet firewalls.
+   SD-WAN = SSB Bank, SD VAN
+   ```
+3. **🔴 LIVE** shows in the top bar. Each sentence it hears appears as 🗣, and questions are answered as they stream in.
+4. Quick test: play a YouTube video where someone asks a question. It should be answered. When you speak yourself, nothing should appear.
 
-## 4. Run it
-
-**Double-click `run.command`** in Finder. The first time, macOS may block it: right-click → **Open** → **Open**.
-It finds Python 3.10+, sets up `venv`, installs the requirements, starts Ollama if it isn't running, and opens interlyQ.
-
-> Downloaded with GitHub's **Download ZIP** and it won't run? Fix the permission once: `chmod +x run.command`
-
-**First launch: two permissions**
-1. **Microphone:** click **OK** when macOS asks (Live Meeting mode and 🎤 need it). If you missed it, go to System Settings → Privacy & Security → **Microphone** → enable **Terminal**.
-2. **Accessibility** (only if you installed `pynput` for the global ⌘⇧H hotkey): System Settings → Privacy & Security → **Accessibility** → enable **Terminal**.
-
-**Where it lives:** interlyQ runs as a **menu-bar app**, so there's no Dock icon. Look for the 💬 bubble icon in the menu bar. The window floats above everything, **including full-screen Zoom, Teams and Google Meet**, and follows you across Spaces. To get a normal Dock app instead, set `"mac_menu_bar_only": false` in `config.json`.
-
-The green **●** means the model is reachable. Live Meeting mode starts about a second later (🔴 LIVE badge).
-
-Prefer Terminal? `source venv/bin/activate && python main.py`
+**Tip for Indian English:** quit interlyQ, open `config.json` in the folder and change `"speech_language": "en-US"` to `"en-IN"`. Recognition gets noticeably better.
 
 ---
 
@@ -137,27 +165,31 @@ Prefer Terminal? `source venv/bin/activate && python main.py`
 
 | Step | What happens |
 |---|---|
-| 1 | interlyQ records sentence by sentence; a 0.8 s pause ends a sentence |
-| 2 | Each sentence is transcribed and shown as 🗣 *text* |
-| 3 | Questions are detected from their opening words (*what, how, why, can you, tell me, walk me…*) |
-| 4 | The answer streams in: `❓ question` and then 2–4 bullets |
-| 5 | A new question cancels the current answer (⏭) and streams its own immediately |
+| 1 | The Mac's speaker sound is split into sentences at each 0.7 s pause |
+| 2 | Each sentence is transcribed. Of Google's possible readings, it keeps the one that contains your meeting terms, then fixes misheard terms by spelling and by sound |
+| 3 | Questions are spotted from their opening words (*what, how, did, can you, tell me, and what about…*) |
+| 4 | Parts of one question split by a pause are joined. If a sentence ends mid-way ("…into the"), it waits longer for the rest |
+| 5 | The answer streams as `❓ full corrected question` followed by a confident paragraph |
+| 6 | Follow-ups use the last 4 questions and answers as context. A new question interrupts the current answer (⏭) |
 
-- **It hears the call, not you.** By default Live Meeting listens to what the Mac *plays*: built-in speakers, AirPods, a Jabra or any other Bluetooth headset. Your own mic is ignored, so your answers are never taken as questions. No extra drivers are needed (macOS 13+).
-  - First time: macOS asks for **Screen & System Audio Recording**. Allow it for **Terminal** (System Settings → Privacy & Security), then quit Terminal and start `run.command` again. Nothing on screen is recorded; only the sound is used.
-  - To use a microphone instead (e.g. an in-room meeting), untick **🎓 → 🔊 Meeting hears speakers, not my mic** and pick the mic in **🎤 ▼**.
-- **Turn it on or off:** 🎙 in the top bar, or **⌘L**. To stop it starting on launch, set `"auto_start": false` under `meeting` in `config.json`.
-- **Afterwards:** meeting Q&A goes to memory, so **🎓 → Quiz Me** or **Generate Flashcards** turns the meeting into study material.
+- **On or off:** 🎙 in the top bar, or **⌘L**. Change the context any time: **🎓 → 🧭 Meeting context…**
+- **In-room meetings (mic instead of speakers):** untick **🎓 → 🔊 Meeting hears speakers, not my mic**, then pick the mic in **🎤 ▼**.
+- **Don't start on launch:** set `"auto_start": false` under `meeting` in `config.json`.
+- **Afterwards:** **🎓 → Quiz Me** or **Generate Flashcards** turns the meeting into study material.
+
+## Screen sharing
+
+**🙈 Hide from screen share** is on by default. The window stays on top for you but is left out of screen shares and recordings. Turn it off or on with **⌘⇧S** or **🎓 → 🙈 Hide from screen share**. Check once with a second device; a few capture tools on newer macOS versions may still show it.
 
 ## Instructor tools
 
 | Tool | How |
 |---|---|
-| 📖 Teach Me | 🎓 → Teach Me mode, or type *"Teach me about binary search"* |
-| 🃏 Flashcards | Type a topic (or leave the box empty to use recent chat) → 🎓 → Generate Flashcards |
-| ❓ Quiz Me | Same as flashcards. 3–5 questions with instant feedback, explanations and a score |
-| ⭐ Bookmarks | Click ☆ under any answer. 🎓 → View Bookmarks / Export Notes (.md) |
-| 📊 Progress | ⚙ Settings shows `Questions · Topics · Quiz score` |
+| 📖 Teach Me | 🎓 → Teach Me mode, or type *"Teach me about BGP"* |
+| 🃏 Flashcards | Type a topic (or leave it empty to use the recent chat), then 🎓 → Generate Flashcards |
+| ❓ Quiz Me | Same as flashcards: 3–5 questions with feedback and a score |
+| ⭐ Bookmarks | Click ☆ under any answer; 🎓 → View Bookmarks / Export Notes (.md) |
+| 📊 Progress | ⚙ Settings shows how many questions and topics you've asked. It's a counter, not model training |
 
 ## Keyboard shortcuts
 
@@ -165,91 +197,81 @@ Prefer Terminal? `source venv/bin/activate && python main.py`
 |---|---|
 | Send (⇧↩ = new line) | ↩ Return |
 | Live Meeting on / off | ⌘L |
-| Voice question | ⌘M |
-| Pin / unpin always-on-top | ⌘⇧P |
-| Hide / show | ⌘⇧H |
+| Voice question (mic) | ⌘M |
+| Hide from screen share on / off | ⌘⇧S |
+| Pin / unpin always on top | ⌘⇧P |
+| Hide / show window | ⌘⇧H |
 | Close settings / back | Esc |
 | Quit | ⌘Q or ⌘W |
 
-> ⌘⇧Q isn't used because macOS reserves it for **Log Out**. ⌘⇧H works while interlyQ has focus. To bring a hidden window back, use the menu-bar icon → **Show**, or `pip install pynput` for a system-wide hotkey.
+⌘⇧H works while interlyQ has focus. To bring a hidden window back, use the menu-bar icon → **Show**.
+
+## Optional: cloud models (Groq / NVIDIA NIM)
+
+1. Get a free key at [console.groq.com/keys](https://console.groq.com/keys) or [build.nvidia.com](https://build.nvidia.com).
+2. Go to **⚙ Settings → AI MODEL**, choose the provider and paste the key. You can also set it as an environment variable:
+   ```bash
+   echo 'export GROQ_API_KEY="your-key"' >> ~/.zshrc      # or NVIDIA_API_KEY
+   ```
+3. If the main provider fails, interlyQ automatically tries any other provider that has a key.
+
+## Updating to a new version
+
+Your settings (`config.json`, including the meeting context and `en-IN`) and the installed `venv` are kept in your folder. GitHub never contains them.
+
+- **git:** `cd ~/interlyQ && git pull`
+- **Download ZIP:** download the new zip and copy only the changed files into your existing folder (choose **Replace**). Don't replace the whole folder, or you lose `config.json`. Afterwards, run `chmod +x run.command` again.
+
+Then double-click `run.command`. If `requirements.txt` changed, it installs the new packages by itself.
+
+---
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| *"Ollama not detected"* | `brew services start ollama`, or open the Ollama app |
-| `run.command` blocked ("Done / Move to Bin") | macOS 15+: `xattr -dr com.apple.quarantine ~/Downloads/interlyQ-main`, or System Settings → Privacy & Security → **Open Anyway** |
-| `run.command` "permission denied" | `chmod +x run.command` |
-| `[Errno 86] Bad CPU type … flac-mac` | Apple Silicon needs a native encoder: `brew install flac`, then relaunch |
-| *"Python 3.10+ is required"* | `brew install python@3.12`, then double-click `run.command` again |
-| Window hidden behind a full-screen meeting | Check `pyobjc-framework-Cocoa` is installed (it's in requirements) and `mac_menu_bar_only` is `true` |
-| Can't find the app | It's in the **menu bar** (💬 icon), not the Dock |
-| *"Model 'x' not found"* | `ollama pull x`. The name must match `ollama list` exactly |
-| First answer is slow | The model is loading into RAM; later answers are fast (`keep_alive: 30m`) |
-| No 🔴 LIVE on start | Allow Microphone for Terminal (Privacy & Security), then relaunch |
-| It hears me but not the call | Tick **🎓 → 🔊 Meeting hears speakers, not my mic**, and allow Terminal in Privacy & Security → Screen & System Audio Recording, then restart |
-| "can't hear the Mac's sound yet" | Same permission as above; macOS only applies it after Terminal is quit and reopened |
-| *"Speech service unavailable"* | Speech-to-text needs internet |
-| Red ● with Groq/NIM | API key missing or invalid |
-| Window off-screen | Delete the `window` block in `config.json` |
+| `run.command` blocked ("Done / Move to Bin") | `xattr -dr com.apple.quarantine ~/Downloads/interlyQ-main`, or System Settings → Privacy & Security → **Open Anyway** |
+| "could not be executed because you do not have appropriate access privileges" | `chmod +x run.command` (Download ZIP removes the permission) |
+| `[Errno 86] Bad CPU type … flac-mac` | `brew install flac`, then start again |
+| "Python 3.10+ is required" | `brew install python@3.12`, then double-click `run.command` again |
+| `brew: command not found` | Run the two lines Homebrew printed at the end of its install, or open a new Terminal |
+| "Ollama not detected" / red ● | Open the Ollama app, or `brew services start ollama`. Check with `curl http://localhost:11434` |
+| "Model 'x' not found" | `ollama pull qwen2.5:7b`. The name in ⚙ Settings must match `ollama list` |
+| "can't hear the Mac's sound yet" | Privacy & Security → Screen & System Audio Recording → turn on **Terminal**, quit Terminal (⌘Q), start again |
+| It answers my own voice | Tick **🎓 → 🔊 Meeting hears speakers, not my mic** |
+| Nothing is heard from the call | Make sure the call's sound plays on this Mac (speakers or headset), and check the permission above |
+| Bluetooth headset sounds bad during calls | Normal macOS behaviour when the call app uses the headset mic. Choosing the MacBook mic in Teams/Zoom keeps headset audio clear |
+| Technical words still misheard | Add them to the meeting context, plus a `TERM = heard as` line; use `"speech_language": "en-IN"` if it fits your accent |
+| Answers are off-topic | Write a fuller meeting context (topic, systems, product names) |
+| First answer is slow | The model is loading into memory. interlyQ preloads it when Live Meeting starts and keeps it loaded for 30 minutes |
+| "Speech service unavailable" | Speech-to-text needs internet |
+| Window is behind a full-screen meeting | `pyobjc-framework-Cocoa` must be installed (it's in requirements). Keep `"mac_menu_bar_only": true` |
+| I can't find the app | It's in the **menu bar** (💬), not the Dock |
+| The window shows in screen share | Press ⌘⇧S to switch hiding on. Check from another device; some capture tools may ignore it |
+| Window is off-screen | Quit, then delete the `window` block in `config.json` |
+| Start over from scratch | Delete the `venv` folder and `config.json`, then double-click `run.command` |
 
-## Privacy and security
+## Privacy
 
-- **Local by default.** With Ollama, prompts and answers never leave your machine.
-- **Speech-to-text** uses Google's free recognizer, so meeting audio clips are sent to Google. Offline Whisper is on the roadmap.
+- **Local by default.** With Ollama, questions and answers never leave your Mac.
+- **Speech-to-text** uses Google's free recognizer, so short audio clips of the meeting are sent to Google.
+- **The speaker capture** only uses sound. Nothing on your screen is recorded or stored.
 - **Your data stays out of git.** `config.json` (API keys), `interlyq_memory.db` and `data/*.json` are in `.gitignore`.
-- **Be fair.** Tell people when you use an assistant in meetings or interviews, and follow your company's AI policy.
+- **Be fair.** Tell people when you use an assistant in meetings, and follow your company's AI policy.
 
 ## Project layout
 
 ```
 interlyQ/
-├── main.py                 # python main.py
-├── core/                   # Qt-free logic: ai_engine (streaming), audio_manager (live listener),
-│                           # question_extractor, instructor, memory, bookmarks, config
-├── ui/                     # glass window, settings drawer, chat, flashcards, quiz, workers, styles
-├── assets/                 # logo.svg, banner.svg, icon.png
-├── tests/                  # python -m unittest discover -s tests
-└── .github/workflows/ci.yml
+├── run.command             # double-click launcher (venv, packages, flac, Ollama)
+├── main.py                 # app entry point
+├── core/                   # ai_engine, audio_manager, system_audio (speaker capture),
+│                           # question_extractor (detection + auto-correct), instructor, memory, config
+├── ui/                     # glass window, mac.py (float + share-hide), chat, settings, quiz, flashcards
+├── assets/                 # logo, banner, icons
+└── tests/                  # python3 -m unittest discover -s tests
 ```
-
-## Contributing
-
-PRs are welcome. Keep `core/` free of Qt imports so it stays unit-testable, and run the tests before opening a PR:
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-## Roadmap
-
-- [x] Live Meeting mode with streaming and instant interrupt
-- [x] Teach Me, flashcards, quizzes, bookmarks
-- [ ] Offline speech-to-text (faster-whisper)
-- [ ] Screen and clipboard capture hotkey
-- [ ] Spaced repetition for flashcards
-- [ ] Answers from your own docs (local RAG)
-- [ ] One-click installers (PyInstaller + GitHub Releases)
-- [ ] API keys in the OS keychain
-
-## FAQ
-
-**Does it need the internet?** Only for speech-to-text and the optional cloud models. Typed questions with Ollama work offline.
-
-**Which model should I use?** `qwen2.5:7b` on 16 GB, `qwen2.5:3b` on 8 GB. See [Local LLM](#2-local-llm-ollama).
-
-**Can it answer before the speaker finishes?** It answers after a 0.8 s pause. Lower `meeting.silence_seconds` for even faster triggers.
-
----
-
-<div align="center">
-
-**If interlyQ helps you, a ⭐ helps other people find it.**
-
-[![Star History](https://api.star-history.com/svg?repos=InterlyQ/interlyQ&type=Date)](https://star-history.com/#InterlyQ/interlyQ&Date)
-
-</div>
 
 ## License
 
-[MIT](LICENSE). Built with [PySide6](https://doc.qt.io/qtforpython-6/) (LGPL) and [Ollama](https://ollama.com).
+[MIT](LICENSE) © 2026 **Girish HB**. Built with [PySide6](https://doc.qt.io/qtforpython-6/) (LGPL) and [Ollama](https://ollama.com).
