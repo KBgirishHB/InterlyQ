@@ -27,7 +27,8 @@ Created by **Girish HB** · Windows users: use the separate **interlyQ-win** edi
 
 - 🎙 **Live Meeting mode.** Starts by itself, listens all the time and answers questions as they're asked.
 - 🔊 **Hears the call, not you.** It listens to what the Mac *plays* (built-in speakers, AirPods, Jabra or any Bluetooth headset), so your own spoken answers are never taken as questions.
-- 🧭 **Meeting context.** Before it starts listening, you describe the meeting. Answers stay on that topic, and misheard terms are corrected ("SD VAN" or "SSB Bank" becomes **SD-WAN**).
+- 🧭 **Meeting setup template.** Before it starts listening, you fill in 5 tabs: topic, key terms, real-life examples, roles & responsibilities, and your role. That becomes the model's memory for the meeting. Misheard terms are corrected ("SD VAN" or "SSB Bank" becomes **SD-WAN**).
+- 🗣 **Answers you can say out loud.** Natural and conversational ("Let me explain it the simple way…"), with a real-life example from your own projects.
 - 🔗 **Understands follow-ups.** "And how long did it take?" is answered as part of the earlier question. A question broken up by a pause is joined back together.
 - ⚡ **Streaming answers.** One confident paragraph of 3–5 sentences, starting with the direct answer. A new question interrupts the old answer straight away (⏭).
 - 🙈 **Hidden from screen share.** You see the window; Zoom, Teams, Meet and screen recordings don't.
@@ -149,11 +150,7 @@ You'll find these in System Settings → **Privacy & Security**. After you switc
 ### Step 9: First meeting
 
 1. Look for the **💬 icon in the menu bar**. There is no Dock icon. The green **●** means the model is reachable.
-2. Live Meeting starts by itself and asks for the **meeting context**. Describe the meeting and add a `TERM = misheard words` line for any word that keeps getting misheard:
-   ```
-   Network team review of our SD-WAN rollout, MPLS, BGP, Fortinet firewalls.
-   SD-WAN = SSB Bank, SD VAN
-   ```
+2. Live Meeting starts by itself and opens the **Live Meeting setup** template. Fill in the tabs (grey example text shows what to write), then click **Start Live Meeting**. See [Live Meeting setup template](#live-meeting-setup-template).
 3. **🔴 LIVE** shows in the top bar. Each sentence it hears appears as 🗣, and questions are answered as they stream in.
 4. Quick test: play a YouTube video where someone asks a question. It should be answered. When you speak yourself, nothing should appear.
 
@@ -172,10 +169,31 @@ You'll find these in System Settings → **Privacy & Security**. After you switc
 | 5 | The answer streams as `❓ full corrected question` followed by a confident paragraph |
 | 6 | Follow-ups use the last 4 questions and answers as context. A new question interrupts the current answer (⏭) |
 
-- **On or off:** 🎙 in the top bar, or **⌘L**. Change the context any time: **🎓 → 🧭 Meeting context…**
+- **On or off:** 🎙 in the top bar, or **⌘L**. Change the template any time: **🎓 → 🧭 Meeting setup…**
 - **In-room meetings (mic instead of speakers):** untick **🎓 → 🔊 Meeting hears speakers, not my mic**, then pick the mic in **🎤 ▼**.
 - **Don't start on launch:** set `"auto_start": false` under `meeting` in `config.json`.
 - **Afterwards:** **🎓 → Quiz Me** or **Generate Flashcards** turns the meeting into study material.
+
+## Live Meeting setup template
+
+This window opens every time Live Meeting starts (🎙 button, shortcut, or on launch). What you type is the model's **memory for that meeting**. It's kept for next time, and empty tabs are skipped.
+
+| Tab | What to type | Example |
+|---|---|---|
+| **Topic** | What the meeting is about | `Network team review of our SD-WAN rollout and branch connectivity.` |
+| **Key terms** | Terms and acronyms, plus a `TERM = heard as` line for words that get misheard | `SD-WAN, MPLS, BGP, FortiGate, IPsec`<br>`SD-WAN = SSB Bank, SD VAN` |
+| **Real-life examples** | Real projects: company · location · what was done, one per line | `Acme Logistics, Bengaluru: site-to-site VPN between HQ and the Pune warehouse on FortiGate, IPsec IKEv2` |
+| **Roles & Responsibilities** | Your title, company, years and what you own | `Network Engineer, Acme Logistics (2023–now): SD-WAN for 12 branches, firewall policies, VPNs` |
+| **My role** | One line on how you want to sound | `Hands-on network engineer who configured these systems.` |
+
+**How answers sound.** Answers are spoken and natural, not definitions: a short opener, how it works in plain words, then a real example from your tabs. Asked *"How does a site-to-site VPN work?"*, it answers:
+
+> ❓ How does a site-to-site VPN work?<br>
+> Let me explain it the simple way. A site-to-site VPN joins two office networks over the internet through an encrypted tunnel… Recently at Acme Logistics in Bengaluru, we set this up between our HQ and the Pune warehouse on FortiGate…
+
+- Examples come **only from what you typed**. interlyQ never invents a company, location, number or project. With no matching example, it gives a general one without claiming you did it.
+- Questions about your own work (*"what do you do?"*, *"what was your role?"*) are answered from **Roles & Responsibilities** in the first person.
+- Change the template mid-meeting with **🎓 → 🧭 Meeting setup…**
 
 ## Screen sharing
 
@@ -217,7 +235,7 @@ You'll find these in System Settings → **Privacy & Security**. After you switc
 
 ## Updating to a new version
 
-Your settings (`config.json`, including the meeting context and `en-IN`) and the installed `venv` are kept in your folder. GitHub never contains them.
+Your settings (`config.json`, including the meeting setup template and `en-IN`) and the installed `venv` are kept in your folder. GitHub never contains them.
 
 - **git:** `cd ~/interlyQ && git pull`
 - **Download ZIP:** download the new zip and copy only the changed files into your existing folder (choose **Replace**). Don't replace the whole folder, or you lose `config.json`. Afterwards, run `chmod +x run.command` again.
@@ -241,8 +259,10 @@ Then double-click `run.command`. If `requirements.txt` changed, it installs the 
 | It answers my own voice | Tick **🎓 → 🔊 Meeting hears speakers, not my mic** |
 | Nothing is heard from the call | Make sure the call's sound plays on this Mac (speakers or headset), and check the permission above |
 | Bluetooth headset sounds bad during calls | Normal macOS behaviour when the call app uses the headset mic. Choosing the MacBook mic in Teams/Zoom keeps headset audio clear |
-| Technical words still misheard | Add them to the meeting context, plus a `TERM = heard as` line; use `"speech_language": "en-IN"` if it fits your accent |
-| Answers are off-topic | Write a fuller meeting context (topic, systems, product names) |
+| Technical words still misheard | Add them to the **Key terms** tab, plus a `TERM = heard as` line; use `"speech_language": "en-IN"` if it fits your accent |
+| Answers are off-topic | Write a fuller **Topic** tab (systems, product names) |
+| Answers sound like definitions / no example | Add your projects to **Real-life examples** and **Roles & Responsibilities** |
+| The example doesn't match the question | Add more examples, one per line, each naming the technology used |
 | First answer is slow | The model is loading into memory. interlyQ preloads it when Live Meeting starts and keeps it loaded for 30 minutes |
 | "Speech service unavailable" | Speech-to-text needs internet |
 | Window is behind a full-screen meeting | `pyobjc-framework-Cocoa` must be installed (it's in requirements). Keep `"mac_menu_bar_only": true` |
